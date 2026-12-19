@@ -51,9 +51,11 @@ export default function MeterRegister({
   }, [value, rollFrom]);
 
   return (
+    // A meter reads left to right, also on the Urdu (right-to-left) screen.
     <div
       role="img"
       aria-label={label}
+      dir="ltr"
       className="inline-flex gap-1 rounded-[12px] border-[1.5px] border-ink bg-bezel p-[10px]"
     >
       {chars.map((char, i) => (
