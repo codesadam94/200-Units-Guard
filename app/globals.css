@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/* Colour tokens from DESIGN.md (Colour tokens). Phase colours carry meaning:
+   red = over 200 or danger, yellow = needs attention, blue = safe pace. */
+@theme {
+  --color-enamel: #e3e8e4;
+  --color-ink: #18212b;
+  --color-soft: #4a5561;
+  --color-paper: #f8faf7;
+  --color-rule: #c3cac4;
+  --color-bezel: #c7cdc6;
+  --color-red: #c8352e;
+  --color-yellow: #e3a20b;
+  --color-yellow-text: #8a6200;
+  --color-blue: #2456a6;
+}
+
+/* Fonts from DESIGN.md (Type): Archivo for all UI text. */
+@theme inline {
+  --font-sans: var(--font-archivo);
+}
+
+/* DESIGN.md (Accessibility): visible focus ring, 2 px ink outline, 2 px offset. */
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
