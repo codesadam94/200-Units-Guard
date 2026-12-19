@@ -89,7 +89,7 @@ export default function ManualForm({ initial }: { initial: RawForm }) {
         <Field
           id="last"
           label="Reading on your last bill"
-          inputMode="numeric"
+          inputMode="decimal"
           autoComplete="off"
           value={form.last}
           error={errors.last}
@@ -106,7 +106,7 @@ export default function ManualForm({ initial }: { initial: RawForm }) {
         <Field
           id="now"
           label="Today's meter reading"
-          inputMode="numeric"
+          inputMode="decimal"
           autoComplete="off"
           value={form.now}
           error={errors.now}

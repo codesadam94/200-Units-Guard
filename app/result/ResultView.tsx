@@ -61,8 +61,11 @@ export default function ResultView({ input }: { input: ResultInput }) {
   // the screen shows the units that crossingCost charges for month 1 (201 or more).
   const shownForecast = f.verdict === "danger" ? cost.month1Units : Math.round(f.forecastUnits);
   const tone = TONE[f.verdict];
-  const unitsLeft = Math.max(0, f.unitsLeft);
-  const usedLine = `You have used ${unitsUsed} units in ${days(f.daysElapsed)}, about ${oneDecimal(f.dailyRate)} a day.`;
+  // Smart meters give decimal readings (2818.95 - 2744 = 74.95), so units are rounded for
+  // display only. Units left round down, so the screen never shows more room than there is.
+  const shownUsed = Math.round(unitsUsed);
+  const unitsLeft = Math.max(0, Math.floor(f.unitsLeft));
+  const usedLine = `You have used ${shownUsed} units in ${days(f.daysElapsed)}, about ${oneDecimal(f.dailyRate)} a day.`;
   const nextLine =
     f.daysLeft === 0
       ? "The next reading is due now."
@@ -109,7 +112,7 @@ export default function ResultView({ input }: { input: ResultInput }) {
         </div>
 
         <div className="mt-8">
-          <CliffBar used={unitsUsed} forecast={shownForecast} tone={tone} />
+          <CliffBar used={shownUsed} forecast={shownForecast} tone={tone} />
         </div>
 
         <div className="mt-8">
