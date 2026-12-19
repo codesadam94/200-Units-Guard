@@ -24,7 +24,13 @@ import {
   rupeesRounded,
   shiftMonth,
 } from "@/components/format";
-import { crossingCost, forecastFromDates, readingGap, type Verdict } from "@/lib/forecast";
+import {
+  crossingCost,
+  daysBetween,
+  forecastFromDates,
+  readingGap,
+  type Verdict,
+} from "@/lib/forecast";
 import { TARIFF, protectedStatus } from "@/lib/tariff";
 import { toQuery } from "../manual/input";
 import type { ResultInput } from "./input";
@@ -68,6 +74,10 @@ export default function ResultView({ input }: { input: ResultInput }) {
   const shownUsed = Math.round(unitsUsed);
   const unitsLeft = Math.max(0, Math.floor(f.unitsLeft));
   const canShare = status.isProtected && unitsLeft > 0;
+  // Once the 30-day cycle has ended, the forecast is only the units used so far, but units
+  // keep counting until the meter is read (TARIFF.md T6). So the headline says how late the
+  // reading is and when this pace crosses 200 (Abeer, 20 Dec: wording only, maths unchanged).
+  const overdue = status.isProtected && f.daysLeft === 0 && f.unitsLeft > 0;
   // The same household with a new reading for today: /meter changes only those two values.
   const updateQuery = toQuery({
     disco: input.disco,
@@ -110,7 +120,11 @@ export default function ResultView({ input }: { input: ResultInput }) {
           {status.isProtected ? (
             <StatusBlock
               tone={tone}
-              title={verdictTitle(f.verdict, shownForecast, f.unitsLeft, f.daysUntilCross)}
+              title={
+                overdue
+                  ? overdueTitle(daysBetween(f.nextReadingDate, input.todayDate), f.daysUntilCross)
+                  : verdictTitle(f.verdict, shownForecast, f.unitsLeft, f.daysUntilCross)
+              }
             >
               <p>
                 {usedLine} {nextLine}
@@ -190,7 +204,11 @@ export default function ResultView({ input }: { input: ResultInput }) {
             "Update with today's meter" follows, as on the frames (build step 7). */}
         <div className="mt-10 flex flex-col gap-[10px]">
           {canShare && <ShareButton unitsLeft={unitsLeft} />}
-          <Link href={`/meter?${updateQuery}`} className={canShare ? buttonSecondary : buttonPrimary}>
+          {/* Samples keep their own "today" on /meter (Abeer, 20 Dec), so frame 9 works on any day. */}
+          <Link
+            href={`/meter?${updateQuery}${input.source.kind === "sample" ? "&keepDate=1" : ""}`}
+            className={canShare ? buttonSecondary : buttonPrimary}
+          >
             Update with today&apos;s meter
           </Link>
           {input.source.kind === "sample" ? (
@@ -227,6 +245,14 @@ function verdictTitle(
   if (unitsLeft <= 0) return "You have already crossed 200 this month.";
   const whole = Math.max(1, Math.ceil(daysUntilCross ?? 1));
   return `At your pace you will cross 200 ${whole === 1 ? "tomorrow" : `in ${whole} days`}.`;
+}
+
+function overdueTitle(daysLate: number, daysUntilCross: number | null): string {
+  const late =
+    daysLate <= 0 ? "Your reading is due today." : `Your reading is ${days(daysLate)} late.`;
+  if (daysUntilCross === null) return `${late} Units count until it is read.`;
+  const whole = Math.max(1, Math.ceil(daysUntilCross));
+  return `${late} At your pace you will cross 200 ${whole === 1 ? "tomorrow" : `in ${whole} days`}.`;
 }
 
 // Figma: "Under 200 every month. Closest call was June at 199."
