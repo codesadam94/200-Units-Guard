@@ -16,7 +16,6 @@ import {
   countWord,
   dayMonth,
   days,
-  monthIndex,
   monthLetter,
   monthName,
   oneDecimal,
@@ -24,13 +23,13 @@ import {
   rupeesRounded,
   shiftMonth,
 } from "@/components/format";
-import { crossingCost, forecastFromDates, type Verdict } from "@/lib/forecast";
+import { crossingCost, forecastFromDates, readingGap, type Verdict } from "@/lib/forecast";
 import { TARIFF, protectedStatus } from "@/lib/tariff";
-import { toQuery, type ManualInput } from "../manual/input";
+import type { ResultInput } from "./input";
 
 const TONE: Record<Verdict, Tone> = { safe: "blue", close: "yellow", danger: "red" };
 
-export default function ResultView({ input }: { input: ManualInput }) {
+export default function ResultView({ input }: { input: ResultInput }) {
   const limit = TARIFF.protectedLimitUnits;
   const unitsUsed = input.todayReading - input.lastReading;
   const f = forecastFromDates({
@@ -39,9 +38,24 @@ export default function ResultView({ input }: { input: ManualInput }) {
     todayDate: input.todayDate,
   });
   const cost = crossingCost({ forecastUnits: f.forecastUnits, loadKw: input.loadKw });
+
+  // Months of the bills, oldest first, the last bill at the end. A bill photo or a sample
+  // has 12, the form has 6.
+  const bills = input.bills.map(({ units, month }) => ({
+    units,
+    month,
+    letter: monthLetter(month),
+    name: monthName(month),
+  }));
+
   // TARIFF.md T1: a bill over 200 in the last 6 means this month is unprotected already.
-  // protectedStatus takes the newest month first, and the form lists the oldest first.
-  const status = protectedStatus([...input.bills].reverse());
+  // Only the last 6 bills count, so a 12-month history is cut to them. protectedStatus
+  // takes the newest month first.
+  const recent = bills.slice(-TARIFF.lookbackMonths);
+  const status = protectedStatus(recent.map((b) => b.units).reverse());
+
+  // TARIFF.md T6: a gap above 30 days between the last two readings is flagged.
+  const gap = input.previousDate ? readingGap(input.previousDate, input.lastDate) : null;
 
   // A forecast just over 200 (say 200.4) is danger but would round to 200, so in danger
   // the screen shows the units that crossingCost charges for month 1 (201 or more).
@@ -53,13 +67,6 @@ export default function ResultView({ input }: { input: ManualInput }) {
     f.daysLeft === 0
       ? "The next reading is due now."
       : `The next reading is in ${days(f.daysLeft)}.`;
-
-  // Months of the 6 bills, the last bill being the month of its reading date.
-  const lastBillMonth = monthIndex(input.lastDate);
-  const bills = input.bills.map((units, i) => {
-    const month = shiftMonth(lastBillMonth, i - (input.bills.length - 1));
-    return { units, month, letter: monthLetter(month), name: monthName(month) };
-  });
 
   return (
     <>
@@ -73,6 +80,7 @@ export default function ResultView({ input }: { input: ManualInput }) {
           <MeterRegister
             value={String(unitsLeft).padStart(3, "0")}
             label={`${unitsLeft} units left`}
+            rollFrom="199"
           />
         </div>
         <p className="mt-2 text-[17px]">
@@ -93,7 +101,7 @@ export default function ResultView({ input }: { input: ManualInput }) {
             </StatusBlock>
           ) : (
             <UnprotectedBlock
-              bills={bills}
+              bills={recent}
               crossingMonthsAgo={status.crossingMonthsAgo ?? 0}
               usedLine={usedLine}
             />
@@ -144,10 +152,34 @@ export default function ResultView({ input }: { input: ManualInput }) {
           </div>
         </section>
 
+        {gap?.isLate && (
+          <div className="mt-10">
+            <StatusBlock
+              tone="yellow"
+              titleSize="small"
+              title={`Your last bill covered ${gap.days} days`}
+            >
+              <p>
+                Readings on {dayMonth(input.previousDate as string)} and {dayMonth(input.lastDate)}.
+                Each extra day adds units. On reading day, upload your own meter photo in the
+                government Power Smart app.
+              </p>
+            </StatusBlock>
+          </div>
+        )}
+
+        {/* "Share on WhatsApp" (step 8) and "Update with today's meter" (step 7) join these
+            when they work. */}
         <div className="mt-10 flex flex-col gap-[10px]">
-          <Link href={`/manual?${toQuery(input)}`} className={buttonPrimary}>
-            Change my numbers
-          </Link>
+          {input.source.kind === "sample" ? (
+            <Link href="/sample" className={buttonPrimary}>
+              Try another sample
+            </Link>
+          ) : (
+            <Link href={`/manual?${input.source.query}`} className={buttonPrimary}>
+              Change my numbers
+            </Link>
+          )}
           <Link href="/" className={buttonSecondary}>
             Back to start
           </Link>

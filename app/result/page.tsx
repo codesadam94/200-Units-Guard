@@ -1,35 +1,80 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonPrimary } from "@/components/buttons";
+import { sampleById } from "@/lib/samples";
+import { eligibility } from "@/lib/tariff";
 import { fromQuery } from "../manual/input";
+import { fromManual, fromSample } from "./input";
 import ResultView from "./ResultView";
+import TouScreen from "./TouScreen";
 
 export const metadata: Metadata = { title: "Your units · 200 Units Guard" };
 
 // Result screen, Figma frames "2 Result, close to the line" and "7 Result, comfortably
-// safe". Every input is in the URL and checked again here, so an edited or broken link
-// shows a clear message instead of wrong numbers.
+// safe". A sample (/result?sample=close) comes from the cached data in lib/samples.ts with
+// no API call. Typed numbers travel in the URL and are checked again here, so an edited or
+// broken link shows a clear message instead of wrong numbers.
 export default async function ResultPage({ searchParams }: PageProps<"/result">) {
-  const { input } = fromQuery(await searchParams);
+  const params = await searchParams;
+  const sampleId = typeof params.sample === "string" ? params.sample : undefined;
 
-  if (!input) {
-    return (
-      <main className="flex flex-1 flex-col pb-8">
-        <h1 className="mt-6 text-[30px] font-bold leading-[1.1] tracking-[-0.02em]">
-          We could not read those numbers
-        </h1>
-        <p className="mt-3 text-[16px] leading-[1.45] text-soft">
-          This link is missing a value or has one that does not add up. Type your numbers in
-          again to see your units.
-        </p>
-        <div className="mt-8">
-          <Link href="/manual" className={buttonPrimary}>
-            Type them in again
-          </Link>
-        </div>
-      </main>
-    );
+  if (sampleId !== undefined) {
+    const sample = sampleById(sampleId);
+    if (!sample) {
+      return (
+        <Problem
+          title="We could not find that sample"
+          body="This link points to a sample household that does not exist. Pick one of the three samples instead."
+          href="/sample"
+          action="Pick a sample"
+        />
+      );
+    }
+    // SPEC.md 6 and TARIFF.md T1: Time of Use (A-1(b), or 5 kW and above) stops here.
+    const gate = eligibility({
+      tariffCode: sample.tariff_code,
+      sanctionedLoadKw: sample.sanctioned_load_kw,
+    });
+    if (gate === "tou") {
+      return <TouScreen loadKw={sample.sanctioned_load_kw} tariffCode={sample.tariff_code} />;
+    }
+    return <ResultView input={fromSample(sample)} />;
   }
 
-  return <ResultView input={input} />;
+  const { input } = fromQuery(params);
+  if (!input) {
+    return (
+      <Problem
+        title="We could not read those numbers"
+        body="This link is missing a value or has one that does not add up. Type your numbers in again to see your units."
+        href="/manual"
+        action="Type them in again"
+      />
+    );
+  }
+  return <ResultView input={fromManual(input)} />;
+}
+
+function Problem({
+  title,
+  body,
+  href,
+  action,
+}: {
+  title: string;
+  body: string;
+  href: string;
+  action: string;
+}) {
+  return (
+    <main className="flex flex-1 flex-col pb-8">
+      <h1 className="mt-6 text-[30px] font-bold leading-[1.1] tracking-[-0.02em]">{title}</h1>
+      <p className="mt-3 text-[16px] leading-[1.45] text-soft">{body}</p>
+      <div className="mt-8">
+        <Link href={href} className={buttonPrimary}>
+          {action}
+        </Link>
+      </div>
+    </main>
+  );
 }
