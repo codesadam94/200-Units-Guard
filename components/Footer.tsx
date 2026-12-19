@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { TARIFF } from "@/lib/tariff";
 import { dayMonthYear, urduDate } from "./format";
 
@@ -13,9 +14,9 @@ export default function Footer({ lang = "en" }: { lang?: "en" | "ur" }) {
       <footer lang="ur" dir="rtl" className="pt-6 pb-8 font-urdu text-[12px] leading-[2.4] text-soft">
         <p>
           {/* Each Latin name is isolated, so the Urdu commas keep right-to-left order. */}
-          ریٹ: <bdi dir="ltr">{sro}</bdi>، <bdi>IESCO</bdi> ٹیرف گائیڈ۔ {urduDate(TARIFF.checked)} کو
-          چیک کیے گئے۔ تمام رقمیں اندازہ ہیں، ٹیکس اور ایڈجسٹمنٹ کے بغیر۔ <bdi>NEPRA</bdi>،{" "}
-          <bdi>PITC</bdi> یا کسی بھی <bdi>DISCO</bdi> سے کوئی تعلق نہیں۔
+          ریٹ: <Latin>{sro}</Latin>، <Latin>IESCO</Latin> ٹیرف گائیڈ۔ {urduDate(TARIFF.checked)} کو
+          چیک کیے گئے۔ تمام رقمیں اندازہ ہیں، ٹیکس اور ایڈجسٹمنٹ کے بغیر۔ <Latin>NEPRA</Latin>،{" "}
+          <Latin>PITC</Latin> یا کسی بھی <Latin>DISCO</Latin> سے کوئی تعلق نہیں۔
         </p>
       </footer>
     );
@@ -27,5 +28,15 @@ export default function Footer({ lang = "en" }: { lang?: "en" | "ur" }) {
         exclude taxes and adjustments. Not affiliated with NEPRA, PITC or any DISCO.
       </p>
     </footer>
+  );
+}
+
+// Noto Nastaliq Urdu draws a space only about 1 px wide at this size, so a Latin name next to
+// Urdu letters looked joined to them ("IESCOٹیرف"). A small margin on each side keeps a gap.
+function Latin({ children }: { children: ReactNode }) {
+  return (
+    <bdi dir="ltr" className="mx-[0.2em]">
+      {children}
+    </bdi>
   );
 }
