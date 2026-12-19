@@ -13,6 +13,7 @@ type Card = { url: string; file: File; nativeShare: boolean };
 export default function ShareButton({ unitsLeft }: { unitsLeft: number }) {
   const [open, setOpen] = useState(false);
   const [card, setCard] = useState<Card | null>(null);
+  const [failed, setFailed] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const firstAction = useRef<HTMLElement | null>(null);
   const text = shareText(unitsLeft);
@@ -20,13 +21,19 @@ export default function ShareButton({ unitsLeft }: { unitsLeft: number }) {
   async function openCard() {
     setOpen(true);
     if (card) return;
-    const canvas = document.createElement("canvas");
-    await drawShareCard(canvas, unitsLeft);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-    if (!blob) return;
-    const file = new File([blob], "200-units-guard.png", { type: "image/png" });
-    const nativeShare = typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
-    setCard({ url: URL.createObjectURL(blob), file, nativeShare });
+    try {
+      const canvas = document.createElement("canvas");
+      await drawShareCard(canvas, unitsLeft);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (!blob) throw new Error("The card could not be turned into an image.");
+      const file = new File([blob], "200-units-guard.png", { type: "image/png" });
+      const nativeShare =
+        typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
+      setCard({ url: URL.createObjectURL(blob), file, nativeShare });
+    } catch {
+      // The message can still go out on WhatsApp without the image.
+      setFailed(true);
+    }
   }
 
   function close() {
@@ -78,8 +85,13 @@ export default function ShareButton({ unitsLeft }: { unitsLeft: number }) {
                 className="aspect-square w-full rounded-[8px]"
               />
             ) : (
-              <p role="status" className="flex aspect-square items-center justify-center text-[15px] text-soft">
-                Making your card
+              <p
+                role="status"
+                className="flex aspect-square items-center justify-center p-6 text-center text-[15px] text-soft"
+              >
+                {failed
+                  ? "We could not make the picture on this phone. Send on WhatsApp still sends the message."
+                  : "Making your card"}
               </p>
             )}
             <div className="mt-4 flex flex-col gap-[10px]">

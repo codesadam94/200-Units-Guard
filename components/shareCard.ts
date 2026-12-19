@@ -41,6 +41,13 @@ function fontStack(variable: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(variable).trim() || fallback;
 }
 
+// The first family of a stack: the web font itself. next/font adds "Fallback" faces that
+// point at local(Arial) and local(Times New Roman), which Android phones and Linux do not
+// have, so loading the whole stack can fail. Only the web font is loaded before drawing.
+function firstFamily(stack: string): string {
+  return stack.split(",")[0].trim();
+}
+
 export async function drawShareCard(canvas: HTMLCanvasElement, unitsLeft: number) {
   const sans = fontStack("--font-archivo", "sans-serif");
   const narrow = fontStack("--font-archivo-narrow", sans);
@@ -48,11 +55,12 @@ export async function drawShareCard(canvas: HTMLCanvasElement, unitsLeft: number
   const lines = shareLines(unitsLeft);
   const urduFont = `600 ${48 * S}px ${urdu}`;
   const digitFont = `700 ${100 * S}px ${narrow}`;
-  // The Urdu font is not preloaded (app/layout.tsx), so wait for it before drawing.
-  await Promise.all([
-    document.fonts.load(urduFont, lines.urdu),
-    document.fonts.load(digitFont, "0123456789"),
-    document.fonts.load(`600 ${26 * S}px ${sans}`, lines.link),
+  // The Urdu font is not preloaded (app/layout.tsx), so wait for it before drawing. A font
+  // that fails to load never stops the card: it is drawn with whatever font is there.
+  await Promise.allSettled([
+    document.fonts.load(`600 ${48 * S}px ${firstFamily(urdu)}`, lines.urdu),
+    document.fonts.load(`700 ${100 * S}px ${firstFamily(narrow)}`, "0123456789"),
+    document.fonts.load(`600 ${26 * S}px ${firstFamily(sans)}`, lines.link),
   ]);
 
   canvas.width = SIZE;

@@ -85,6 +85,15 @@ test("a phone with a share sheet sends the card image and the message", async ({
   });
 });
 
+test("the card is still drawn when a font fails to load, as on Android", async ({ page }) => {
+  // Android and Linux lack Arial and Times New Roman, so next/font's local() fallback faces
+  // fail and document.fonts.load can reject. That must never stop the card.
+  await page.addInitScript(() => {
+    document.fonts.load = () => Promise.reject(new DOMException("No local font", "NetworkError"));
+  });
+  await openCard(page);
+});
+
 test("Escape closes the card and focus returns to the share button", async ({ page }) => {
   await openCard(page);
   await page.keyboard.press("Escape");
