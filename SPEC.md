@@ -178,7 +178,7 @@ All screens above, plus these, exist as a clickable prototype. The full screen m
 - First check after extraction: if `tariff_code` contains A-1(b) or ToU, or `sanctioned_load_kw >= 5`, show "Your connection is on Time of Use billing. The 200-unit protection does not apply to you." and stop. Lifeline: show a note and offer manual entry.
 - After extraction, show every value in editable fields before computing. The user confirms. This turns OCR errors into a one-tap fix instead of a wrong answer.
 - All tariff maths runs client-side in one plain file `tariff.ts` with the dated table and config.
-- Privacy line on screen: "Your photo is read once and not stored."
+- Privacy line on screen: "Your photo is sent once to Google Gemini to read the values. This app does not store it."
 
 ## 7. Solo cut list (decided now, not on Sunday)
 
@@ -232,4 +232,4 @@ Out (say no even if time appears):
 
 ## 11. Submission notes text (draft)
 
-"No login needed. Tap 'Try a sample bill' for the full flow in 10 seconds. Tariffs are from NEPRA's [SRO number, date]. Photos are read once and not stored. Built solo in 72 hours. Daily clips on the dashboard."
+"No login needed. Tap 'Try a sample bill' for the full flow in 10 seconds. Tariffs are from NEPRA's [SRO number, date]. Your photo is sent once to Google Gemini to read the values. This app does not store it. Built solo in 72 hours. Daily clips on the dashboard."
