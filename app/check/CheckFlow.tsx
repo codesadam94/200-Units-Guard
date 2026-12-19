@@ -156,7 +156,7 @@ export default function CheckFlow() {
         {phase.kind === "pick" && (
           <p className="mt-3 text-[16px] leading-[1.45] text-soft">
             Lay the bill flat in good light, with the readings and the units table in the frame.
-            Your photo is read once and not stored.
+            Your photo is sent once to Google Gemini to read the values. This app does not store it.
           </p>
         )}
         {phase.kind === "reading" && (
@@ -208,7 +208,7 @@ export default function CheckFlow() {
         Check what we read
       </h1>
       <p className="mt-2 text-[16px] leading-[1.45] text-soft">
-        Tap any value to fix it. Your photo is read once and not stored.
+        Tap any value to fix it. Your photo is sent once to Google Gemini to read the values. This app does not store it.
       </p>
       <div className="mt-6">
         <PhotoCard photo={phase.photo} />
