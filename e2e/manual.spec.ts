@@ -191,3 +191,49 @@ test("result fits the screen without sideways scrolling", async ({ page }) => {
     expect(overflow).toBeLessThanOrEqual(0);
   }
 });
+
+// TESTS.md G and SPEC.md 2b: the late-reading flag needs the date of the reading before the
+// last one. Bills such as IESCO's do not print it, so the form asks for it, optionally.
+const PREV_LABEL = "Date of the reading before that";
+
+test("the reading before the last one shows the late-reading flag (TESTS.md G)", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-07T12:00:00+05:00"));
+  await page.goto("/manual");
+  await fillForm(page, { load: "2", now: "18,646" });
+  await page.getByLabel(PREV_LABEL).fill("2026-10-09");
+  await page.getByRole("button", { name: "Show my units" }).click();
+
+  await expect(page).toHaveURL(/\/result\?.*prev=2026-10-09/);
+  await expect(page.getByText("Your last bill covered 34 days")).toBeVisible();
+  await expect(page.getByText("Readings on 9 Oct and 12 Nov.", { exact: false })).toBeVisible();
+  // The same household keeps the date when today's reading is updated or the numbers change.
+  await expect(page.getByRole("link", { name: "Update with today's meter" })).toHaveAttribute(
+    "href",
+    /prev=2026-10-09/,
+  );
+  await page.getByRole("link", { name: "Change my numbers" }).click();
+  await expect(page.getByLabel(PREV_LABEL)).toHaveValue("2026-10-09");
+});
+
+test("a 30-day gap between readings shows no late-reading flag", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-07T12:00:00+05:00"));
+  await page.goto("/manual");
+  await fillForm(page, { load: "2", now: "18,646" });
+  await page.getByLabel(PREV_LABEL).fill("2026-10-13");
+  await page.getByRole("button", { name: "Show my units" }).click();
+
+  await expect(page).toHaveURL(/\/result\?.*prev=2026-10-13/);
+  await expect(page.getByRole("img", { name: "6 units left" })).toBeVisible();
+  await expect(page.getByText("Your last bill covered")).toHaveCount(0);
+});
+
+test("a reading before the last one that is not earlier gets a plain message", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-07T12:00:00+05:00"));
+  await page.goto("/manual");
+  await fillForm(page, { load: "2", now: "18,646" });
+  await page.getByLabel(PREV_LABEL).fill("2026-11-20");
+  await page.getByRole("button", { name: "Show my units" }).click();
+
+  await expect(page.getByText("This date must be before the date of your last reading.")).toBeVisible();
+  await expect(page).toHaveURL(/\/manual$/);
+});

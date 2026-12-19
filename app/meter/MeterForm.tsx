@@ -175,7 +175,6 @@ export default function MeterForm({
         ref={picker}
         type="file"
         accept="image/*"
-        capture="environment"
         className="sr-only"
         tabIndex={-1}
         aria-label="Photo of your meter"

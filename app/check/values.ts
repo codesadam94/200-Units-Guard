@@ -40,6 +40,7 @@ export type CheckValues = {
   previous: string;
   present: string;
   presentDate: string; // YYYY-MM-DD
+  previousDate: string; // YYYY-MM-DD or "", optional: most bills, such as IESCO's, do not print it
   units: string; // units this bill
   billMonth: number | null; // from a printed BILL MONTH, if the reading has one
   history: MonthValue[]; // months before the bill, newest first. Units "" when unclear.
@@ -76,6 +77,7 @@ export function fromExtraction(extraction: Extraction): CheckValues {
     previous: text(bill.previous_reading),
     present: text(bill.present_reading),
     presentDate: bill.reading_date ?? "",
+    previousDate: bill.previous_reading_date ?? "",
     units: text(bill.units_this_bill),
     billMonth,
     history: [...months.entries()]
@@ -144,6 +146,8 @@ export function resultQuery(
       load: values.load,
       last: values.present,
       lastDate: values.presentDate,
+      // TESTS.md G: with the reading before this one, the result can flag a late reading.
+      prevDate: values.previousDate,
       now: values.today,
       bills: run.reverse(),
     },

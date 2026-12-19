@@ -22,7 +22,16 @@ type Phase =
   | { kind: "error"; message: string }
   | { kind: "check"; photo: string; values: CheckValues; notes: string[] };
 
-type FieldKey = "disco" | "tariff" | "load" | "previous" | "present" | "presentDate" | "units" | "today";
+type FieldKey =
+  | "disco"
+  | "tariff"
+  | "load"
+  | "previous"
+  | "present"
+  | "presentDate"
+  | "previousDate"
+  | "units"
+  | "today";
 type Editing = { field: FieldKey } | { month: number };
 
 // Labels and help text for the Fix sheet. Frame 10 gives the load text, frame 11 the meter text.
@@ -40,6 +49,12 @@ const FIELDS: Record<
   previous: { label: "Previous reading", hint: "The previous meter reading on your bill.", inputMode: "decimal" },
   present: { label: "Present reading", hint: "The present meter reading on your bill.", inputMode: "decimal" },
   presentDate: { label: "Reading date", hint: "The reading date printed on your bill.", type: "date" },
+  // TESTS.md G: optional, for the late-reading flag. Real IESCO bills do not print it.
+  previousDate: {
+    label: "Previous reading date",
+    hint: "Optional. The reading date on your previous bill. Many bills do not print it on this one.",
+    type: "date",
+  },
   units: { label: "Units this bill", hint: "The units billed this month.", inputMode: "numeric" },
   today: {
     label: "Today's meter reading",
@@ -135,7 +150,6 @@ export default function CheckFlow() {
       ref={picker}
       type="file"
       accept="image/*"
-      capture="environment"
       className="sr-only"
       tabIndex={-1}
       aria-label="Photo of your bill"
@@ -221,6 +235,8 @@ export default function CheckFlow() {
         {editRow("previous", shownNumber(v.previous))}
         {editRow("present", shownNumber(v.present))}
         {editRow("presentDate", v.presentDate === "" ? "" : dayMonthYear(v.presentDate))}
+        {/* Optional, so an empty row says so instead of the yellow "Add". */}
+        {editRow("previousDate", v.previousDate === "" ? "Optional" : dayMonthYear(v.previousDate))}
         {editRow("units", shownNumber(v.units))}
         <FieldRow label="Last 12 months" value={`${found} of ${Math.max(12, v.history.length)} found`} />
         {unclear.map((m) => (

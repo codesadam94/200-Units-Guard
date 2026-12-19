@@ -31,7 +31,7 @@ export function fromManual(input: ManualInput): ResultInput {
     loadKw: input.loadKw,
     lastReading: input.lastReading,
     lastDate: input.lastDate,
-    previousDate: null,
+    previousDate: input.previousDate,
     todayReading: input.todayReading,
     todayDate: input.todayDate,
     bills: input.bills.map((units, i) => ({
