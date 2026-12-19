@@ -49,6 +49,16 @@ function toIsoDate(value: unknown): string | undefined {
   }
 }
 
+const MONTH_NAMES = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+// "NOV 26" becomes a running month count, so consecutive months differ by exactly 1.
+// Any other label shape gives undefined.
+function toMonthNumber(label: string): number | undefined {
+  const match = /^([A-Z]{3}) (\d{2})$/.exec(label);
+  const index = match ? MONTH_NAMES.indexOf(match[1]) : -1;
+  return match && index >= 0 ? Number(match[2]) * 12 + index : undefined;
+}
+
 function listMonths(months: string[]): string {
   return months.length === 1 ? months[0] : `${months.slice(0, -1).join(", ")} and ${months.at(-1)}`;
 }
@@ -82,6 +92,15 @@ export function checkExtraction(raw: unknown): Extraction {
   if (previousDate !== undefined) bill.previous_reading_date = previousDate;
   else problems.push("The previous reading date was not found.");
 
+  // The late-reading flag (TARIFF.md T6) needs the previous reading before the present one.
+  if (readingDate !== undefined && previousDate !== undefined) {
+    if (daysBetween(previousDate, readingDate) < 0) {
+      problems.push(
+        `The previous reading date (${previousDate}) is after the present reading date (${readingDate}).`,
+      );
+    }
+  }
+
   const present = toWholeNumber(read.present_reading);
   if (present !== undefined) bill.present_reading = present;
   else problems.push("The present reading was not found.");
@@ -112,29 +131,45 @@ export function checkExtraction(raw: unknown): Extraction {
   else problems.push("The sanctioned load was not found.");
 
   // History is newest first. Months the model saw but could not read come back with no
-  // units, and are listed so the user can add them.
+  // units, and are listed so the user can add them. protectedStatus (TARIFF.md T1) reads
+  // history by position, so the months must run back one at a time. A wrong order or a
+  // skipped month is reported, never reordered or filled in.
   const unclearMonths: string[] = [];
-  if (Array.isArray(read.history)) {
-    const history: HistoryMonth[] = [];
-    for (const entry of read.history.slice(0, MAX_HISTORY_MONTHS)) {
-      const month =
-        typeof entry === "object" && entry !== null
-          ? toText((entry as Record<string, unknown>).month)?.toUpperCase()
-          : undefined;
-      if (month === undefined || !/^[A-Z]{3} \d{2}$/.test(month)) continue;
-      const monthUnits = toWholeNumber((entry as Record<string, unknown>).units);
-      if (monthUnits === undefined) unclearMonths.push(month);
-      else history.push({ month, units: monthUnits });
+  const history: HistoryMonth[] = [];
+  const monthNumbers: number[] = [];
+  let unreadableLabels = 0;
+  const entries = Array.isArray(read.history) ? read.history.slice(0, MAX_HISTORY_MONTHS) : [];
+  for (const entry of entries) {
+    const fields = typeof entry === "object" && entry !== null ? (entry as Record<string, unknown>) : {};
+    const month = toText(fields.month)?.toUpperCase();
+    const monthNumber = month === undefined ? undefined : toMonthNumber(month);
+    if (month === undefined || monthNumber === undefined) {
+      unreadableLabels += 1;
+      continue;
     }
-    bill.history = history;
+    monthNumbers.push(monthNumber);
+    const monthUnits = toWholeNumber(fields.units);
+    if (monthUnits === undefined) unclearMonths.push(month);
+    else history.push({ month, units: monthUnits });
+  }
+  if (Array.isArray(read.history)) bill.history = history;
+
+  if (monthNumbers.length === 0) {
+    problems.push("The units history was not found.");
+  } else {
+    if (unreadableLabels > 0) {
+      const months = unreadableLabels === 1 ? "1 history month" : `${unreadableLabels} history months`;
+      problems.push(`${months} could not be read from the photo.`);
+    }
+    if (monthNumbers.some((n, i) => i > 0 && n !== monthNumbers[i - 1] - 1)) {
+      problems.push("The history months are not in order, newest first. Please check them.");
+    }
     if (unclearMonths.length > 0) {
       const verb = unclearMonths.length === 1 ? "is" : "are";
       problems.push(
         `${listMonths(unclearMonths)} ${verb} unclear on the photo. Add the units so the forecast uses a full year.`,
       );
     }
-  } else {
-    problems.push("The units history was not found.");
   }
 
   const confidence = toNumber(read.confidence);

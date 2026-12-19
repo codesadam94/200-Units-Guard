@@ -218,3 +218,47 @@ test("readBill fails as unreadable when Gemini returns no candidates", async () 
     (error: unknown) => error instanceof ReadError && error.code === "unreadable",
   );
 });
+
+test("a previous reading date after the present one is a problem", () => {
+  const result = checkExtraction(withChanges({ previous_reading_date: "2026-11-20" }));
+  assert.equal(result.complete, false);
+  assert.ok(
+    result.problems.some((p) => p.includes("previous reading date")),
+    result.problems.join(" | "),
+  );
+});
+
+// protectedStatus reads history by position, newest first, so the order must be right.
+test("history in oldest-first order is reported, not reordered", () => {
+  const history = structuredClone(CLEAN.history).reverse();
+  const result = checkExtraction(withChanges({ history }));
+  assert.equal(result.complete, false);
+  assert.equal(result.bill.history?.[0].month, "DEC 25");
+  assert.ok(result.problems.some((p) => p.includes("order")), result.problems.join(" | "));
+});
+
+test("a history that skips a month is reported", () => {
+  const history = structuredClone(CLEAN.history);
+  history.splice(3, 1); // drop AUG 26 entirely
+  const result = checkExtraction(withChanges({ history }));
+  assert.equal(result.complete, false);
+  assert.ok(result.problems.some((p) => p.includes("order")), result.problems.join(" | "));
+});
+
+test("a history month with a label that cannot be read is reported", () => {
+  const history = structuredClone(CLEAN.history);
+  history[0].month = "Nov-26";
+  const result = checkExtraction(withChanges({ history }));
+  assert.equal(result.complete, false);
+  assert.equal(result.bill.history?.length, 11);
+  assert.ok(
+    result.problems.some((p) => p.includes("could not be read")),
+    result.problems.join(" | "),
+  );
+});
+
+test("an empty history is reported", () => {
+  const result = checkExtraction(withChanges({ history: [] }));
+  assert.equal(result.complete, false);
+  assert.ok(result.problems.some((p) => p.includes("history")), result.problems.join(" | "));
+});
