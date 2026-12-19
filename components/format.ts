@@ -25,6 +25,28 @@ export function dayMonthYear(iso: string): string {
   return `${day} ${MONTHS_SHORT[month]} ${year}`;
 }
 
+// Urdu month names, as on the Urdu Home (app/ur/page.tsx), for the Urdu result screen.
+const MONTHS_URDU = [
+  "جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون",
+  "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر",
+];
+
+// "2026-11-12" -> "12 نومبر"
+export function urduDayMonth(iso: string): string {
+  const { month, day } = parts(iso);
+  return `${day} ${MONTHS_URDU[month]}`;
+}
+
+// "2026-12-16" -> "16 دسمبر 2026"
+export function urduDate(iso: string): string {
+  const { year, month, day } = parts(iso);
+  return `${day} ${MONTHS_URDU[month]} ${year}`;
+}
+
+export function urduMonthName(month: number): string {
+  return MONTHS_URDU[month];
+}
+
 // Month index 0 to 11 of an ISO date.
 export function monthIndex(iso: string): number {
   return parts(iso).month;

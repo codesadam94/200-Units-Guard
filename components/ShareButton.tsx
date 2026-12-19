@@ -6,11 +6,37 @@ import { drawShareCard, shareText } from "./shareCard";
 
 type Card = { url: string; file: File; nativeShare: boolean };
 
+// The Urdu result passes its own words (app/result/strings.ts). The card image and the
+// WhatsApp message stay the same in both languages: they already carry the Urdu line.
+export type ShareText = {
+  share: string;
+  making: string;
+  send: string;
+  save: string;
+  drawFailed: string;
+  close: string;
+};
+
+const ENGLISH: ShareText = {
+  share: "Share on WhatsApp",
+  making: "Making your card",
+  send: "Send on WhatsApp",
+  save: "Save image",
+  drawFailed: "We could not make the picture on this phone. Send on WhatsApp still sends the message.",
+  close: "Close",
+};
+
 // "Share on WhatsApp" on the result screen. DESIGN.md: the share card opens as an overlay
 // (dissolve 0.25 s) and a tap outside closes it. A phone that can share images sends the
 // card through its share sheet (WhatsApp is one tap away). Otherwise the message opens in
 // WhatsApp as text and the image can be saved.
-export default function ShareButton({ unitsLeft }: { unitsLeft: number }) {
+export default function ShareButton({
+  unitsLeft,
+  words = ENGLISH,
+}: {
+  unitsLeft: number;
+  words?: ShareText;
+}) {
   const [open, setOpen] = useState(false);
   const [card, setCard] = useState<Card | null>(null);
   const [failed, setFailed] = useState(false);
@@ -63,7 +89,7 @@ export default function ShareButton({ unitsLeft }: { unitsLeft: number }) {
   return (
     <>
       <button ref={trigger} type="button" onClick={() => void openCard()} className={buttonPrimary}>
-        Share on WhatsApp
+        {words.share}
       </button>
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
@@ -89,9 +115,7 @@ export default function ShareButton({ unitsLeft }: { unitsLeft: number }) {
                 role="status"
                 className="flex aspect-square items-center justify-center p-6 text-center text-[15px] text-soft"
               >
-                {failed
-                  ? "We could not make the picture on this phone. Send on WhatsApp still sends the message."
-                  : "Making your card"}
+                {failed ? words.drawFailed : words.making}
               </p>
             )}
             <div className="mt-4 flex flex-col gap-[10px]">
@@ -104,7 +128,7 @@ export default function ShareButton({ unitsLeft }: { unitsLeft: number }) {
                   onClick={() => void shareNatively()}
                   className={buttonPrimary}
                 >
-                  Send on WhatsApp
+                  {words.send}
                 </button>
               ) : (
                 <a
@@ -116,16 +140,16 @@ export default function ShareButton({ unitsLeft }: { unitsLeft: number }) {
                   rel="noopener noreferrer"
                   className={buttonPrimary}
                 >
-                  Send on WhatsApp
+                  {words.send}
                 </a>
               )}
               {card && (
                 <a href={card.url} download="200-units-guard.png" className={buttonSecondary}>
-                  Save image
+                  {words.save}
                 </a>
               )}
               <button type="button" onClick={close} className={buttonSecondary}>
-                Close
+                {words.close}
               </button>
             </div>
           </div>

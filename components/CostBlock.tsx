@@ -13,8 +13,8 @@ export default function CostBlock({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-[12px] bg-paper py-6 pr-5">
-      <div className="border-l-4 border-red pl-5">
+    <section className="rounded-[12px] bg-paper py-6 pe-5">
+      <div className="border-s-4 border-red ps-5">
         <h2 className="text-[16px] text-soft">{label}</h2>
         <p className="mt-1 font-narrow text-[50px] leading-[1.1] text-red">{amount}</p>
         <div className="mt-2 text-[14px] leading-[1.45] text-soft">{children}</div>

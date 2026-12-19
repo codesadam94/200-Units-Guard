@@ -14,11 +14,7 @@ import ShareButton from "@/components/ShareButton";
 import StatusBlock, { type Tone } from "@/components/StatusBlock";
 import { buttonPrimary, buttonSecondary } from "@/components/buttons";
 import {
-  countWord,
-  dayMonth,
-  days,
   monthLetter,
-  monthName,
   oneDecimal,
   rupeesExact,
   rupeesRounded,
@@ -34,11 +30,16 @@ import {
 import { TARIFF, protectedStatus } from "@/lib/tariff";
 import { toQuery } from "../manual/input";
 import type { ResultInput } from "./input";
+import { RESULT_TEXT, type Lang, type ResultText } from "./strings";
 
 const TONE: Record<Verdict, Tone> = { safe: "blue", close: "yellow", danger: "red" };
 
-export default function ResultView({ input }: { input: ResultInput }) {
-  const limit = TARIFF.protectedLimitUnits;
+// lang "ur" shows the same result in Urdu (decided 20 Dec): right to left in Noto Nastaliq
+// Urdu, words from app/result/strings.ts. The meter register, cliff bar and history bars stay
+// left to right with Western digits, as on bills and the Urdu Home.
+export default function ResultView({ input, lang = "en" }: { input: ResultInput; lang?: Lang }) {
+  const t = RESULT_TEXT[lang];
+  const urdu = lang === "ur";
   const unitsUsed = input.todayReading - input.lastReading;
   const f = forecastFromDates({
     unitsUsed,
@@ -53,7 +54,7 @@ export default function ResultView({ input }: { input: ResultInput }) {
     units,
     month,
     letter: monthLetter(month),
-    name: monthName(month),
+    name: t.month(month),
   }));
 
   // TARIFF.md T1: a bill over 200 in the last 6 means this month is unprotected already.
@@ -89,21 +90,26 @@ export default function ResultView({ input }: { input: ResultInput }) {
     todayDate: input.todayDate,
     bills: input.bills.map((b) => b.units),
   });
-  const usedLine = `You have used ${shownUsed} units in ${days(f.daysElapsed)}, about ${oneDecimal(f.dailyRate)} a day.`;
-  const nextLine =
-    f.daysLeft === 0
-      ? "The next reading is due now."
-      : `The next reading is in ${days(f.daysLeft)}.`;
+  const workedOut = `${rupeesExact(cost.firstMonth)} + ${cost.followingMonths} × ${rupeesExact(cost.perFollowingMonth)} = Rs ${rupeesExact(cost.total)}`;
+  const usedLine = t.used(shownUsed, f.daysElapsed, oneDecimal(f.dailyRate));
+  const nextLine = f.daysLeft === 0 ? t.nextDue : t.nextIn(f.daysLeft);
+  // Nastaliq needs about twice the line height of Archivo. Narrow-font numbers keep theirs.
+  const flow = urdu
+    ? "font-urdu [&_h2]:leading-[2.1] [&_p:not(.font-narrow)]:leading-[2.3] [&_a]:leading-[2] [&_button]:leading-[2]"
+    : "";
 
   return (
     <>
-      <main className="flex flex-1 flex-col">
+      <main
+        lang={urdu ? "ur" : undefined}
+        dir={urdu ? "rtl" : undefined}
+        className={`flex flex-1 flex-col ${flow}`}
+      >
         <p className="mt-4 text-[15px] text-soft">
-          {input.disco || "Your"} bill, last read {dayMonth(input.lastDate)}. Today is{" "}
-          {dayMonth(input.todayDate)}.
+          {t.top(input.disco, input.lastDate, input.todayDate)}
         </p>
 
-        <div className="mt-4">
+        <div className="mt-4" dir="ltr">
           <MeterRegister
             value={String(unitsLeft).padStart(3, "0")}
             label={`${unitsLeft} units left`}
@@ -111,9 +117,7 @@ export default function ResultView({ input }: { input: ResultInput }) {
           />
         </div>
         <p className="mt-2 text-[17px]">
-          {status.isProtected
-            ? "units left before you lose protected rates"
-            : "units left under 200 this month"}
+          {status.isProtected ? t.leftProtected : t.leftUnderLimit}
         </p>
 
         <div className="mt-8">
@@ -122,8 +126,8 @@ export default function ResultView({ input }: { input: ResultInput }) {
               tone={tone}
               title={
                 overdue
-                  ? overdueTitle(daysBetween(f.nextReadingDate, input.todayDate), f.daysUntilCross)
-                  : verdictTitle(f.verdict, shownForecast, f.unitsLeft, f.daysUntilCross)
+                  ? overdueTitle(t, daysBetween(f.nextReadingDate, input.todayDate), f.daysUntilCross)
+                  : verdictTitle(t, f.verdict, shownForecast, f.unitsLeft, f.daysUntilCross)
               }
             >
               <p>
@@ -135,16 +139,19 @@ export default function ResultView({ input }: { input: ResultInput }) {
               bills={recent}
               crossingMonthsAgo={status.crossingMonthsAgo ?? 0}
               usedLine={usedLine}
+              t={t}
             />
           )}
         </div>
 
-        <div className="mt-8">
+        <div className="mt-8" dir="ltr">
           <CliffBar
             used={shownUsed}
             forecast={shownForecast}
             tone={tone}
             showForecast={f.daysLeft > 0}
+            usedLabel={t.barUsed(shownUsed)}
+            forecastLabel={t.barForecast(shownForecast)}
           />
         </div>
 
@@ -152,38 +159,40 @@ export default function ResultView({ input }: { input: ResultInput }) {
           <PacePair
             pace={oneDecimal(f.dailyRate)}
             safePace={f.safeDailyRate === null ? null : oneDecimal(f.safeDailyRate)}
-            safeUntil={dayMonth(f.nextReadingDate)}
+            safeUntil={t.date(f.nextReadingDate)}
+            text={t}
           />
         </div>
 
         {status.isProtected && (
           <div className="mt-8">
             <CostBlock
-              label={
-                f.verdict === "danger"
-                  ? "Crossing will cost you about"
-                  : `If you did cross ${limit}, it would cost about`
-              }
+              label={f.verdict === "danger" ? t.costDanger : t.costIf}
               amount={rupeesRounded(cost.total)}
             >
               <p>
-                {f.verdict === "danger"
-                  ? `Over this bill and the next ${countWord(cost.followingMonths)}, if you reach ${cost.month1Units} units now and use about ${cost.followingMonthUnits} a month after.`
-                  : `Over this bill and the next ${countWord(cost.followingMonths)}, at ${cost.month1Units} units now and about ${cost.followingMonthUnits} a month after.`}{" "}
-                Estimate, excluding taxes and adjustments.
+                {(f.verdict === "danger" ? t.costDangerDetail : t.costDetail)(
+                  cost.month1Units,
+                  cost.followingMonths,
+                  cost.followingMonthUnits,
+                )}{" "}
+                {t.estimate}
               </p>
               <p className="mt-2">
-                How this is worked out: {rupeesExact(cost.firstMonth)} + {cost.followingMonths} ×{" "}
-                {rupeesExact(cost.perFollowingMonth)} = Rs {rupeesExact(cost.total)}.
+                {t.workedOut}{" "}
+                {urdu ? <bdi dir="ltr">{workedOut}</bdi> : workedOut}
+                {t.fullStop}
               </p>
             </CostBlock>
           </div>
         )}
 
         <section className="mt-10">
-          <h2 className="text-[20px] font-semibold">Your last {bills.length} bills</h2>
-          <p className="mt-1 text-[15px] leading-[1.45] text-soft">{historyLine(bills)}</p>
-          <div className="mt-6">
+          <h2 className="text-[20px] font-semibold">{t.lastBills(bills.length)}</h2>
+          <p className="mt-1 text-[15px] leading-[1.45] text-soft">{historyLine(t, bills)}</p>
+          {/* Urdu text starts at the right edge, where the chart's "200" label sits above the
+              bars, so the Urdu screen leaves more room above the chart. */}
+          <div className={urdu ? "mt-14" : "mt-6"} dir="ltr">
             <HistoryBars bills={bills} />
           </div>
         </section>
@@ -193,13 +202,9 @@ export default function ResultView({ input }: { input: ResultInput }) {
             <StatusBlock
               tone="yellow"
               titleSize="small"
-              title={`Your last bill covered ${gap.days} days`}
+              title={t.lateTitle(gap.days)}
             >
-              <p>
-                Readings on {dayMonth(input.previousDate as string)} and {dayMonth(input.lastDate)}.
-                Each extra day adds units. On reading day, upload your own meter photo in the
-                government Power Smart app.
-              </p>
+              <p>{t.lateBody(t.date(input.previousDate as string), t.date(input.lastDate))}</p>
             </StatusBlock>
           </div>
         )}
@@ -208,30 +213,30 @@ export default function ResultView({ input }: { input: ResultInput }) {
             jumps") fit a protected household with units left, so only then is it offered.
             "Update with today's meter" follows, as on the frames (build step 7). */}
         <div className="mt-10 flex flex-col gap-[10px]">
-          {canShare && <ShareButton unitsLeft={unitsLeft} />}
+          {canShare && <ShareButton unitsLeft={unitsLeft} words={t} />}
           {/* Samples keep their own "today" on /meter (decided 20 Dec), so frame 9 works on any day. */}
           <Link
             href={`/meter?${updateQuery}${input.source.kind === "sample" ? "&keepDate=1" : ""}`}
             className={canShare ? buttonSecondary : buttonPrimary}
           >
-            Update with today&apos;s meter
+            {t.update}
           </Link>
           {input.source.kind === "sample" ? (
             <Link href="/sample" className={buttonSecondary}>
-              Try another sample
+              {t.anotherSample}
             </Link>
           ) : (
             <Link href={`/manual?${input.source.query}`} className={buttonSecondary}>
-              Change my numbers
+              {t.changeNumbers}
             </Link>
           )}
           <Link href="/" className={buttonSecondary}>
-            Back to start
+            {t.backToStart}
           </Link>
         </div>
       </main>
       {/* Outside main, so it keeps the page footer (contentinfo) landmark. */}
-      <Footer />
+      <Footer lang={lang} />
     </>
   );
 }
@@ -239,36 +244,37 @@ export default function ResultView({ input }: { input: ResultInput }) {
 // Headline of the verdict block. Safe and danger follow the Figma frames. "Close" has no
 // frame, so it uses the safe wording with a note, in yellow.
 function verdictTitle(
+  t: ResultText,
   verdict: Verdict,
   shownForecast: number,
   unitsLeft: number,
   daysUntilCross: number | null,
 ): string {
-  if (verdict === "safe") return `At your pace you will finish near ${shownForecast}.`;
-  if (verdict === "close")
-    return `At your pace you will finish near ${shownForecast}, close to 200.`;
-  if (unitsLeft <= 0) return "You have already crossed 200 this month.";
-  const whole = Math.max(1, Math.ceil(daysUntilCross ?? 1));
-  return `At your pace you will cross 200 ${whole === 1 ? "tomorrow" : `in ${whole} days`}.`;
+  if (verdict === "safe") return t.finishNear(shownForecast);
+  if (verdict === "close") return t.finishNearClose(shownForecast);
+  if (unitsLeft <= 0) return t.crossed;
+  return crossLine(t, daysUntilCross ?? 1);
 }
 
-function overdueTitle(daysLate: number, daysUntilCross: number | null): string {
-  const late =
-    daysLate <= 0 ? "Your reading is due today." : `Your reading is ${days(daysLate)} late.`;
-  if (daysUntilCross === null) return `${late} Units count until it is read.`;
+function crossLine(t: ResultText, daysUntilCross: number): string {
   const whole = Math.max(1, Math.ceil(daysUntilCross));
-  return `${late} At your pace you will cross 200 ${whole === 1 ? "tomorrow" : `in ${whole} days`}.`;
+  return whole === 1 ? t.crossTomorrow : t.crossInDays(whole);
+}
+
+function overdueTitle(t: ResultText, daysLate: number, daysUntilCross: number | null): string {
+  const late = daysLate <= 0 ? t.dueToday : t.late(daysLate);
+  if (daysUntilCross === null) return `${late} ${t.countsUntilRead}`;
+  return `${late} ${crossLine(t, daysUntilCross)}`;
 }
 
 // Figma: "Under 200 every month. Closest call was June at 199."
-function historyLine(bills: { units: number; name: string }[]): string {
+function historyLine(t: ResultText, bills: { units: number; name: string }[]): string {
   const limit = TARIFF.protectedLimitUnits;
   const over = [...bills].reverse().find((b) => b.units > limit);
-  if (over) return `${over.name} was over ${limit}, at ${over.units} units.`;
+  if (over) return t.historyOver(over.name, over.units);
   const max = Math.max(...bills.map((b) => b.units));
   const closest = [...bills].reverse().find((b) => b.units === max) as { name: string };
-  const every = max < limit ? `Under ${limit} every month.` : `At or under ${limit} every month.`;
-  return `${every} Closest call was ${closest.name} at ${max}.`;
+  return max < limit ? t.historyUnder(closest.name, max) : t.historyAtOrUnder(closest.name, max);
 }
 
 // No Figma frame covers a household already on unprotected rates. TARIFF.md T1: the month
@@ -277,23 +283,18 @@ function UnprotectedBlock({
   bills,
   crossingMonthsAgo,
   usedLine,
+  t,
 }: {
   bills: { units: number; month: number; name: string }[];
   crossingMonthsAgo: number;
   usedLine: string;
+  t: ResultText;
 }) {
   const crossing = bills[bills.length - 1 - crossingMonthsAgo];
-  const lastPenaltyMonth = monthName(shiftMonth(crossing.month, TARIFF.lookbackMonths));
+  const lastPenaltyMonth = t.month(shiftMonth(crossing.month, TARIFF.lookbackMonths));
   return (
-    <StatusBlock
-      tone="red"
-      title={`You are on unprotected rates until the ${lastPenaltyMonth} bill.`}
-    >
-      <p>
-        Your {crossing.name} bill was {crossing.units} units, over 200, so that bill and the next{" "}
-        {countWord(TARIFF.lookbackMonths)} are charged at unprotected rates. Stay at 200 or under
-        every month to get protected rates back.
-      </p>
+    <StatusBlock tone="red" title={t.unprotectedTitle(lastPenaltyMonth)}>
+      <p>{t.unprotectedBody(crossing.name, crossing.units, TARIFF.lookbackMonths)}</p>
       <p className="mt-2">{usedLine}</p>
     </StatusBlock>
   );
