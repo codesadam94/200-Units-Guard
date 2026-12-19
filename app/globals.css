@@ -34,6 +34,24 @@ input:focus-visible {
   outline: none;
 }
 
+/* DESIGN.md (Motion): sheets slide up from the bottom in 300 ms. */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+.sheet-up {
+  animation: sheet-up 300ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-up {
+    animation: none;
+  }
+}
+
 /* DESIGN.md (Colour tokens): meter wheel gradients, vertical. */
 .wheel {
   background: linear-gradient(to bottom, #14171a, #3a4148, #14171a);
