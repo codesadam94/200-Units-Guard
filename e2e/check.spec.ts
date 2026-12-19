@@ -128,6 +128,21 @@ test("a Time of Use bill stops at the frame 4 screen", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("a lifeline bill photo reaches the lifeline note and the manual flow (TESTS.md E)", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-07T12:00:00+05:00"));
+  await snap(page, 200, extraction({ bill: { tariff_code: "A-1(a) Lifeline" } }));
+  await page.getByRole("button", { name: "Looks right, show my units" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "This app does not cover lifeline connections yet.",
+  );
+  await page.getByRole("link", { name: "Type my numbers in" }).click();
+  await expect(page).toHaveURL(/\/manual\?/);
+  expect(page.url()).not.toContain("tariff=");
+  await expect(page.getByLabel("Reading on your last bill")).toHaveValue("18452");
+});
+
 test("a fixed value shows on its row, and Cancel or Escape keep the old one", async ({ page }) => {
   await snap(page, 200, extraction());
   await fill(page, /^Sanctioned load/, "1.95");

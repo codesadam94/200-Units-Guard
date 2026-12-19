@@ -92,11 +92,13 @@ export function resultQuery(
 ): { href?: string; problems: string[] } {
   // SPEC.md 6, first check: Time of Use or 5 kW and above stops at the frame 4 screen.
   const load = Number(values.load.replace(/[\s,]/g, ""));
-  if (Number.isFinite(load) && load > 0) {
-    if (eligibility({ tariffCode: values.tariff, sanctionedLoadKw: load }) === "tou") {
-      const params = new URLSearchParams({ load: String(load), tariff: values.tariff });
-      return { href: `/result?${params.toString()}`, problems: [] };
-    }
+  const gate =
+    Number.isFinite(load) && load > 0
+      ? eligibility({ tariffCode: values.tariff, sanctionedLoadKw: load })
+      : "eligible";
+  if (gate === "tou") {
+    const params = new URLSearchParams({ load: String(load), tariff: values.tariff });
+    return { href: `/result?${params.toString()}`, problems: [] };
   }
 
   const problems: string[] = [];
@@ -118,6 +120,21 @@ export function resultQuery(
         `Add the units for ${monthTitle(ownMonth - run.length)} so we can check your last ${BILL_COUNT} bills.`,
       );
     }
+  }
+
+  // TESTS.md E and SPEC.md 6: lifeline also stops at once, before today's reading or any
+  // missing month is asked for. The values read so far go along, so the note's manual flow
+  // can fill the form with them.
+  if (gate === "lifeline") {
+    const params = new URLSearchParams({
+      disco: values.disco,
+      load: String(load),
+      last: values.present,
+      lastDate: values.presentDate,
+      bills: values.units.trim() === "" ? "" : [...run].reverse().join(","),
+      tariff: values.tariff,
+    });
+    return { href: `/result?${params.toString()}`, problems: [] };
   }
 
   const { input, errors } = validate(
