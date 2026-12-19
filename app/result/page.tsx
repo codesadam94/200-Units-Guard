@@ -3,8 +3,9 @@ import Link from "next/link";
 import { buttonPrimary } from "@/components/buttons";
 import { sampleById } from "@/lib/samples";
 import { eligibility } from "@/lib/tariff";
-import { first, fromQuery } from "../manual/input";
+import { first, fromQuery, toQuery } from "../manual/input";
 import { fromManual, fromSample } from "./input";
+import LifelineScreen from "./LifelineScreen";
 import ResultView from "./ResultView";
 import TouScreen from "./TouScreen";
 
@@ -45,15 +46,21 @@ export default async function ResultPage({ searchParams }: PageProps<"/result">)
   // the frame 4 screen before any other check (SPEC.md 6, TARIFF.md T1 and T4).
   const load = Number(first(params, "load"));
   const tariff = first(params, "tariff");
-  if (
-    Number.isFinite(load) &&
-    load > 0 &&
-    eligibility({ tariffCode: tariff, sanctionedLoadKw: load }) === "tou"
-  ) {
+  const gate =
+    Number.isFinite(load) && load > 0
+      ? eligibility({ tariffCode: tariff, sanctionedLoadKw: load })
+      : "eligible";
+  if (gate === "tou") {
     return <TouScreen loadKw={load} tariffCode={tariff} />;
   }
 
   const { input } = fromQuery(params);
+  // TESTS.md E: a lifeline bill gets a note and the manual flow. The form gets the numbers
+  // back without the lifeline code, so a misread tariff can still be checked.
+  if (gate === "lifeline") {
+    const manualHref = input ? `/manual?${toQuery({ ...input, tariffCode: "" })}` : "/manual";
+    return <LifelineScreen tariffCode={tariff} manualHref={manualHref} />;
+  }
   if (!input) {
     return (
       <Problem
