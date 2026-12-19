@@ -18,6 +18,8 @@ export const metadata: Metadata = { title: "Your units · 200 Units Guard" };
 export default async function ResultPage({ searchParams }: PageProps<"/result">) {
   const params = await searchParams;
   const sampleId = typeof params.sample === "string" ? params.sample : undefined;
+  // The اردو toggle adds lang=ur to the same result (decided 20 Dec). Other screens stay English.
+  const lang = first(params, "lang") === "ur" ? "ur" : "en";
 
   if (sampleId !== undefined) {
     const sample = sampleById(sampleId);
@@ -39,7 +41,7 @@ export default async function ResultPage({ searchParams }: PageProps<"/result">)
     if (gate === "tou") {
       return <TouScreen loadKw={sample.sanctioned_load_kw} tariffCode={sample.tariff_code} />;
     }
-    return <ResultView input={fromSample(sample)} />;
+    return <ResultView input={fromSample(sample)} lang={lang} />;
   }
 
   // A bill photo can carry a Time of Use tariff or a load of 5 kW and above. That stops at
@@ -77,7 +79,7 @@ export default async function ResultPage({ searchParams }: PageProps<"/result">)
       />
     );
   }
-  return <ResultView input={fromManual(input)} />;
+  return <ResultView input={fromManual(input)} lang={lang} />;
 }
 
 function Problem({

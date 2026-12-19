@@ -52,10 +52,16 @@ test("the meter register still reads 199 left to right on the Urdu Home", async 
 });
 
 test("every other screen offers the Urdu Home", async ({ page }) => {
-  for (const url of ["/sample", "/manual", "/result?sample=close"]) {
+  for (const url of ["/sample", "/manual"]) {
     await page.goto(url);
     await expect(page.getByRole("link", { name: "اردو" })).toHaveAttribute("href", "/ur");
   }
+  // The result screen is the exception (decided 20 Dec): it switches the same result to Urdu.
+  await page.goto("/result?sample=close");
+  await expect(page.getByRole("link", { name: "اردو" })).toHaveAttribute(
+    "href",
+    "/result?sample=close&lang=ur",
+  );
 });
 
 test("the Urdu Home fits the screen without sideways scrolling", async ({ page }) => {
