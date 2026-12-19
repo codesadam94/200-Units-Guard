@@ -189,7 +189,7 @@ export default function MeterForm({
       </h1>
       <p className="mt-2 text-[16px] leading-[1.45] text-soft">
         {mode === "typed" ? HINT : "Hold the phone steady with the numbers inside the frame."}
-        {/* Abeer's wording (2026-12-19): the key is on Gemini's free tier. */}
+        {/* The owner's wording (2026-12-19): the key is on Gemini's free tier. */}
         {mode !== "typed" && " " + PRIVACY}
       </p>
       {keepDate && (

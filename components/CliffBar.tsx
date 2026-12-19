@@ -22,14 +22,18 @@ function percent(units: number): number {
   return Math.min(100, Math.max(0, (units / SCALE_UNITS) * 100));
 }
 
+// showForecast is off once the next reading is due: the forecast is then only the units used
+// so far, so a second label with the same number would read as a prediction (decided 20 Dec).
 export default function CliffBar({
   used,
   forecast,
   tone,
+  showForecast = true,
 }: {
   used: number;
   forecast: number;
   tone: Tone;
+  showForecast?: boolean;
 }) {
   const limit = TARIFF.protectedLimitUnits;
   const usedPct = percent(used);
@@ -40,21 +44,28 @@ export default function CliffBar({
   // used label would run into it, the forecast label drops to its own row.
   const usedLabelStyle = usedPct > 25 ? { right: `${100 - usedPct}%` } : { left: 0 };
   const forecastLabelStyle = forecast > limit ? { right: 0 } : { right: `${100 - forecastPct}%` };
-  const forecastOnOwnRow = forecast > limit ? usedPct > 55 : forecastPct - usedPct < 30;
+  const forecastOnOwnRow =
+    showForecast && (forecast > limit ? usedPct > 55 : forecastPct - usedPct < 30);
 
   return (
     <div
       role="img"
-      aria-label={`${used} units used, forecast ${forecast}, limit ${limit}`}
+      aria-label={
+        showForecast
+          ? `${used} units used, forecast ${forecast}, limit ${limit}`
+          : `${used} units used, limit ${limit}`
+      }
       className="pt-7"
     >
       <div className="relative h-4">
         <div className="absolute inset-y-[-12px] right-0 bg-red/10" style={{ left: `${limitPct}%` }} />
         <div className="absolute inset-0 rounded-full bg-rule" />
-        <div
-          className={`absolute inset-y-0 rounded-r-full border-[1.5px] border-dashed ${FORECAST_FILL[tone]}`}
-          style={{ left: `${usedPct}%`, width: `${forecastPct - usedPct}%` }}
-        />
+        {showForecast && (
+          <div
+            className={`absolute inset-y-0 rounded-r-full border-[1.5px] border-dashed ${FORECAST_FILL[tone]}`}
+            style={{ left: `${usedPct}%`, width: `${forecastPct - usedPct}%` }}
+          />
+        )}
         <div className="absolute inset-y-0 left-0 rounded-full bg-ink" style={{ width: `${usedPct}%` }} />
         <div
           className="absolute inset-y-[-12px] w-[2px] -translate-x-1/2 bg-red"
@@ -77,12 +88,14 @@ export default function CliffBar({
         <span className="absolute top-0 whitespace-nowrap" style={usedLabelStyle}>
           {used} used
         </span>
-        <span
-          className={`absolute whitespace-nowrap ${FORECAST_TEXT[tone]} ${forecastOnOwnRow ? "top-5" : "top-0"}`}
-          style={forecastLabelStyle}
-        >
-          {forecast} forecast
-        </span>
+        {showForecast && (
+          <span
+            className={`absolute whitespace-nowrap ${FORECAST_TEXT[tone]} ${forecastOnOwnRow ? "top-5" : "top-0"}`}
+            style={forecastLabelStyle}
+          >
+            {forecast} forecast
+          </span>
+        )}
       </div>
     </div>
   );

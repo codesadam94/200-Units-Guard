@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Today's meter reading · 200 Units G
 export default async function MeterPage({ searchParams }: PageProps<"/meter">) {
   const params = await searchParams;
   const raw = rawFromQuery(params);
-  // A sample household keeps its own "today" (Abeer, 20 Dec), so frame 9 works on any day.
+  // A sample household keeps its own "today" (decided 20 Dec), so frame 9 works on any day.
   const keepDate = first(params, "keepDate") === "1";
   // The values must still make a result, using the reading and date they came with.
   const { input } = validate(raw, raw.today);
