@@ -16,6 +16,7 @@ export type HistoryMonth = { month: string; units: number };
 export type BillReading = {
   disco: string;
   tariff_code: string;
+  bill_month?: string; // printed bill month, e.g. "NOV 26"
   reading_date: string; // date of the present reading, YYYY-MM-DD
   present_reading: number;
   previous_reading: number;
@@ -39,6 +40,7 @@ export type Sample = BillReading & {
 const IESCO_BILL: BillReading = {
   disco: "IESCO",
   tariff_code: "A-1(a)",
+  bill_month: "NOV 26",
   reading_date: "2026-11-12",
   present_reading: 18452,
   previous_reading: 18271,
