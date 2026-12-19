@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonPrimary } from "@/components/buttons";
-import { rawFromQuery, toQuery, validate } from "../manual/input";
+import { first, rawFromQuery, toQuery, validate } from "../manual/input";
 import MeterForm from "./MeterForm";
 
 export const metadata: Metadata = { title: "Today's meter reading · 200 Units Guard" };
@@ -10,7 +10,10 @@ export const metadata: Metadata = { title: "Today's meter reading · 200 Units G
 // typed path: the meter photo joins it once a meter reader exists. The result's own values
 // travel in the URL, and only today's reading and date change.
 export default async function MeterPage({ searchParams }: PageProps<"/meter">) {
-  const raw = rawFromQuery(await searchParams);
+  const params = await searchParams;
+  const raw = rawFromQuery(params);
+  // A sample household keeps its own "today" (Abeer, 20 Dec), so frame 9 works on any day.
+  const keepDate = first(params, "keepDate") === "1";
   // The values must still make a result, using the reading and date they came with.
   const { input } = validate(raw, raw.today);
   if (!input) {
@@ -31,5 +34,5 @@ export default async function MeterPage({ searchParams }: PageProps<"/meter">) {
       </main>
     );
   }
-  return <MeterForm input={input} backHref={`/result?${toQuery(input)}`} />;
+  return <MeterForm input={input} backHref={`/result?${toQuery(input)}`} keepDate={keepDate} />;
 }
