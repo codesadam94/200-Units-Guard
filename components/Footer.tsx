@@ -12,9 +12,10 @@ export default function Footer({ lang = "en" }: { lang?: "en" | "ur" }) {
     return (
       <footer lang="ur" dir="rtl" className="pt-6 pb-8 font-urdu text-[12px] leading-[2.4] text-soft">
         <p>
-          ریٹ: <bdi dir="ltr">{sro}</bdi>، IESCO ٹیرف گائیڈ۔ {urduDate(TARIFF.checked)} کو
-          چیک کیے گئے۔ تمام رقمیں اندازہ ہیں، ٹیکس اور ایڈجسٹمنٹ کے بغیر۔ NEPRA، PITC یا کسی
-          بھی DISCO سے کوئی تعلق نہیں۔
+          {/* Each Latin name is isolated, so the Urdu commas keep right-to-left order. */}
+          ریٹ: <bdi dir="ltr">{sro}</bdi>، <bdi>IESCO</bdi> ٹیرف گائیڈ۔ {urduDate(TARIFF.checked)} کو
+          چیک کیے گئے۔ تمام رقمیں اندازہ ہیں، ٹیکس اور ایڈجسٹمنٹ کے بغیر۔ <bdi>NEPRA</bdi>،{" "}
+          <bdi>PITC</bdi> یا کسی بھی <bdi>DISCO</bdi> سے کوئی تعلق نہیں۔
         </p>
       </footer>
     );
