@@ -35,7 +35,15 @@ function shownReading(value: number): string {
 // Figma frame 9, "Today's meter reading". A meter photo is read by /api/read-meter (build
 // step 7), and the number is always shown for the user to confirm or fix. Typing the
 // number is the fallback, and it is the only path where a phone cannot take a photo.
-export default function MeterForm({ input, backHref }: { input: ManualInput; backHref: string }) {
+export default function MeterForm({
+  input,
+  backHref,
+  keepDate = false,
+}: {
+  input: ManualInput;
+  backHref: string;
+  keepDate?: boolean; // a sample household: keep its own "today" instead of the real date
+}) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("start");
   const [reading, setReading] = useState("");
@@ -126,7 +134,7 @@ export default function MeterForm({ input, backHref }: { input: ManualInput; bac
         now: reading,
         bills: input.bills.map(String),
       },
-      localTodayIso(),
+      keepDate ? input.todayDate : localTodayIso(),
     );
     if (!updated) {
       const message = errors.now ?? errors.lastDate ?? errors.today ?? Object.values(errors)[0] ?? null;
@@ -184,6 +192,11 @@ export default function MeterForm({ input, backHref }: { input: ManualInput; bac
         {/* Abeer's wording (2026-12-19): the key is on Gemini's free tier. */}
         {mode !== "typed" && " " + PRIVACY}
       </p>
+      {keepDate && (
+        <p className="mt-2 text-[15px] leading-[1.45] text-soft">
+          Sample household: today is taken as {dayMonth(input.todayDate)}.
+        </p>
+      )}
 
       {panel}
 

@@ -183,12 +183,43 @@ test("a typed reading below the bill's gets a plain message and no result", asyn
   await expect(page.getByLabel("Today's meter reading")).toBeFocused();
 });
 
+test("a sample keeps its own date on any real day, so frame 9 still gives 6 units left", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-28T12:00:00+05:00"));
+  await page.goto("/result?sample=close");
+  await page.getByRole("link", { name: "Update with today's meter" }).click();
+  await expect(page).toHaveURL(/\/meter\?.*keepDate=1/);
+  await expect(page.getByText("Sample household: today is taken as 7 Dec.")).toBeVisible();
+  await page.getByRole("button", { name: "Type it instead" }).click();
+  await page.getByLabel("Today's meter reading").fill("18,646");
+  await page.getByRole("button", { name: "Use this reading" }).click();
+  await expect(page).toHaveURL(/\/result\?.*today=2026-12-07/);
+  await expect(page.getByRole("img", { name: "6 units left" })).toBeVisible();
+});
+
+test("a household's own numbers use the real date", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-28T12:00:00+05:00"));
+  await page.goto(
+    "/result?disco=IESCO&load=2&last=18452&lastDate=2026-12-01&now=18500&today=2026-12-10&bills=150,160,170,180,190,195",
+  );
+  await page.getByRole("link", { name: "Update with today's meter" }).click();
+  expect(page.url()).not.toContain("keepDate");
+  await expect(page.getByText("Sample household", { exact: false })).toHaveCount(0);
+  await page.getByRole("button", { name: "Type it instead" }).click();
+  await page.getByLabel("Today's meter reading").fill("18,600");
+  await page.getByRole("button", { name: "Use this reading" }).click();
+  await expect(page).toHaveURL(/\/result\?.*today=2026-12-28/);
+});
+
 test("Back returns to the same result", async ({ page }) => {
   await page.goto(
     "/result?disco=IESCO&load=1.95&last=2744&lastDate=2026-11-19&now=2818.95&today=2026-12-07&bills=140,152,160,149,131,102",
   );
   await page.getByRole("link", { name: "Update with today's meter" }).click();
-  await page.getByRole("link", { name: "Back" }).click();
+  // Wait for /meter first: the result page has its own "Back to start" link.
+  await expect(page).toHaveURL(/\/meter\?/);
+  await page.getByRole("link", { name: "Back", exact: true }).click();
   await expect(page).toHaveURL(/\/result\?.*now=2818\.95/);
   await expect(page.getByRole("img", { name: /units left/ })).toBeVisible();
 });
