@@ -1,0 +1,215 @@
+"use client";
+
+// The maths runs in the browser (SPEC.md 6). All numbers come from lib/forecast.ts and
+// lib/tariff.ts. This file only chooses words and rounds for display, following the
+// Figma result frames.
+import Link from "next/link";
+import CliffBar from "@/components/CliffBar";
+import CostBlock from "@/components/CostBlock";
+import Footer from "@/components/Footer";
+import HistoryBars from "@/components/HistoryBars";
+import MeterRegister from "@/components/MeterRegister";
+import PacePair from "@/components/PacePair";
+import StatusBlock, { type Tone } from "@/components/StatusBlock";
+import { buttonPrimary, buttonSecondary } from "@/components/buttons";
+import {
+  countWord,
+  dayMonth,
+  days,
+  monthIndex,
+  monthLetter,
+  monthName,
+  oneDecimal,
+  rupeesExact,
+  rupeesRounded,
+  shiftMonth,
+} from "@/components/format";
+import { crossingCost, forecastFromDates, type Verdict } from "@/lib/forecast";
+import { TARIFF, protectedStatus } from "@/lib/tariff";
+import { toQuery, type ManualInput } from "../manual/input";
+
+const TONE: Record<Verdict, Tone> = { safe: "blue", close: "yellow", danger: "red" };
+
+export default function ResultView({ input }: { input: ManualInput }) {
+  const limit = TARIFF.protectedLimitUnits;
+  const unitsUsed = input.todayReading - input.lastReading;
+  const f = forecastFromDates({
+    unitsUsed,
+    lastReadingDate: input.lastDate,
+    todayDate: input.todayDate,
+  });
+  const cost = crossingCost({ forecastUnits: f.forecastUnits, loadKw: input.loadKw });
+  // TARIFF.md T1: a bill over 200 in the last 6 means this month is unprotected already.
+  // protectedStatus takes the newest month first, and the form lists the oldest first.
+  const status = protectedStatus([...input.bills].reverse());
+
+  // A forecast just over 200 (say 200.4) is danger but would round to 200, so in danger
+  // the screen shows the units that crossingCost charges for month 1 (201 or more).
+  const shownForecast = f.verdict === "danger" ? cost.month1Units : Math.round(f.forecastUnits);
+  const tone = TONE[f.verdict];
+  const unitsLeft = Math.max(0, f.unitsLeft);
+  const usedLine = `You have used ${unitsUsed} units in ${days(f.daysElapsed)}, about ${oneDecimal(f.dailyRate)} a day.`;
+  const nextLine =
+    f.daysLeft === 0
+      ? "The next reading is due now."
+      : `The next reading is in ${days(f.daysLeft)}.`;
+
+  // Months of the 6 bills, the last bill being the month of its reading date.
+  const lastBillMonth = monthIndex(input.lastDate);
+  const bills = input.bills.map((units, i) => {
+    const month = shiftMonth(lastBillMonth, i - (input.bills.length - 1));
+    return { units, month, letter: monthLetter(month), name: monthName(month) };
+  });
+
+  return (
+    <>
+      <main className="flex flex-1 flex-col">
+        <p className="mt-4 text-[15px] text-soft">
+          {input.disco || "Your"} bill, last read {dayMonth(input.lastDate)}. Today is{" "}
+          {dayMonth(input.todayDate)}.
+        </p>
+
+        <div className="mt-4">
+          <MeterRegister
+            value={String(unitsLeft).padStart(3, "0")}
+            label={`${unitsLeft} units left`}
+          />
+        </div>
+        <p className="mt-2 text-[17px]">
+          {status.isProtected
+            ? "units left before you lose protected rates"
+            : "units left under 200 this month"}
+        </p>
+
+        <div className="mt-8">
+          {status.isProtected ? (
+            <StatusBlock
+              tone={tone}
+              title={verdictTitle(f.verdict, shownForecast, f.unitsLeft, f.daysUntilCross)}
+            >
+              <p>
+                {usedLine} {nextLine}
+              </p>
+            </StatusBlock>
+          ) : (
+            <UnprotectedBlock
+              bills={bills}
+              crossingMonthsAgo={status.crossingMonthsAgo ?? 0}
+              usedLine={usedLine}
+            />
+          )}
+        </div>
+
+        <div className="mt-8">
+          <CliffBar used={unitsUsed} forecast={shownForecast} tone={tone} />
+        </div>
+
+        <div className="mt-8">
+          <PacePair
+            pace={oneDecimal(f.dailyRate)}
+            safePace={f.safeDailyRate === null ? "0.0" : oneDecimal(f.safeDailyRate)}
+            safeUntil={dayMonth(f.nextReadingDate)}
+          />
+        </div>
+
+        {status.isProtected && (
+          <div className="mt-8">
+            <CostBlock
+              label={
+                f.verdict === "danger"
+                  ? "Crossing will cost you about"
+                  : `If you did cross ${limit}, it would cost about`
+              }
+              amount={rupeesRounded(cost.total)}
+            >
+              <p>
+                {f.verdict === "danger"
+                  ? `Over this bill and the next ${countWord(cost.followingMonths)}, if you reach ${cost.month1Units} units now and use about ${cost.followingMonthUnits} a month after.`
+                  : `Over this bill and the next ${countWord(cost.followingMonths)}, at ${cost.month1Units} units now and about ${cost.followingMonthUnits} a month after.`}{" "}
+                Estimate, excluding taxes and adjustments.
+              </p>
+              <p className="mt-2">
+                How this is worked out: {rupeesExact(cost.firstMonth)} + {cost.followingMonths} ×{" "}
+                {rupeesExact(cost.perFollowingMonth)} = Rs {rupeesExact(cost.total)}.
+              </p>
+            </CostBlock>
+          </div>
+        )}
+
+        <section className="mt-10">
+          <h2 className="text-[20px] font-semibold">Your last {bills.length} bills</h2>
+          <p className="mt-1 text-[15px] leading-[1.45] text-soft">{historyLine(bills)}</p>
+          <div className="mt-6">
+            <HistoryBars bills={bills} />
+          </div>
+        </section>
+
+        <div className="mt-10 flex flex-col gap-[10px]">
+          <Link href={`/manual?${toQuery(input)}`} className={buttonPrimary}>
+            Change my numbers
+          </Link>
+          <Link href="/" className={buttonSecondary}>
+            Back to start
+          </Link>
+        </div>
+      </main>
+      {/* Outside main, so it keeps the page footer (contentinfo) landmark. */}
+      <Footer />
+    </>
+  );
+}
+
+// Headline of the verdict block. Safe and danger follow the Figma frames. "Close" has no
+// frame, so it uses the safe wording with a note, in yellow.
+function verdictTitle(
+  verdict: Verdict,
+  shownForecast: number,
+  unitsLeft: number,
+  daysUntilCross: number | null,
+): string {
+  if (verdict === "safe") return `At your pace you will finish near ${shownForecast}.`;
+  if (verdict === "close")
+    return `At your pace you will finish near ${shownForecast}, close to 200.`;
+  if (unitsLeft <= 0) return "You have already crossed 200 this month.";
+  const whole = Math.max(1, Math.ceil(daysUntilCross ?? 1));
+  return `At your pace you will cross 200 ${whole === 1 ? "tomorrow" : `in ${whole} days`}.`;
+}
+
+// Figma: "Under 200 every month. Closest call was June at 199."
+function historyLine(bills: { units: number; name: string }[]): string {
+  const limit = TARIFF.protectedLimitUnits;
+  const over = [...bills].reverse().find((b) => b.units > limit);
+  if (over) return `${over.name} was over ${limit}, at ${over.units} units.`;
+  const max = Math.max(...bills.map((b) => b.units));
+  const closest = [...bills].reverse().find((b) => b.units === max) as { name: string };
+  const every = max < limit ? `Under ${limit} every month.` : `At or under ${limit} every month.`;
+  return `${every} Closest call was ${closest.name} at ${max}.`;
+}
+
+// No Figma frame covers a household already on unprotected rates. TARIFF.md T1: the month
+// above 200 is unprotected, and so are the 6 after it.
+function UnprotectedBlock({
+  bills,
+  crossingMonthsAgo,
+  usedLine,
+}: {
+  bills: { units: number; month: number; name: string }[];
+  crossingMonthsAgo: number;
+  usedLine: string;
+}) {
+  const crossing = bills[bills.length - 1 - crossingMonthsAgo];
+  const lastPenaltyMonth = monthName(shiftMonth(crossing.month, TARIFF.lookbackMonths));
+  return (
+    <StatusBlock
+      tone="red"
+      title={`You are on unprotected rates until the ${lastPenaltyMonth} bill.`}
+    >
+      <p>
+        Your {crossing.name} bill was {crossing.units} units, over 200, so that bill and the next{" "}
+        {countWord(TARIFF.lookbackMonths)} are charged at unprotected rates. Stay at 200 or under
+        every month to get protected rates back.
+      </p>
+      <p className="mt-2">{usedLine}</p>
+    </StatusBlock>
+  );
+}

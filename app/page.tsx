@@ -1,18 +1,36 @@
-// Placeholder home page (CLAUDE.md build order, step 1).
-// The real Home with the meter register and three entry buttons comes in step 3 onwards.
+import Link from "next/link";
+import Footer from "@/components/Footer";
+import MeterRegister from "@/components/MeterRegister";
+import { buttonPrimary } from "@/components/buttons";
+
+// Home, Figma frame "1 Home". Only working entry points are shown: "Try a sample bill"
+// arrives with build step 4 and "Snap my bill" with step 5, so production never shows a
+// button that leads nowhere.
 export default function Home() {
   return (
-    <main className="flex flex-1 flex-col pt-16 pb-10">
-      <h1 className="text-4xl font-bold leading-[1.1] tracking-[-0.02em]">
-        200 Units Guard
-      </h1>
-      <p className="mt-4 text-base leading-[1.45]">
-        Snap your bijli bill. See how many units you have left before the
-        200-unit cliff, and what crossing it costs you.
-      </p>
-      <p className="mt-8 text-sm leading-[1.45] text-soft">
-        This page is a placeholder. The calculator is on its way.
-      </p>
-    </main>
+    <>
+      <main className="flex flex-1 flex-col">
+        <div className="mt-12">
+          <MeterRegister value="199" label="A meter reading 199" />
+        </div>
+        <p className="mt-4 text-[14px] text-soft">
+          A meter at 199. One more unit changes your bill.
+        </p>
+        <h1 className="mt-12 text-[36px] font-bold leading-[1.1] tracking-[-0.02em]">
+          How close is your home to 200 units?
+        </h1>
+        <p className="mt-5 text-[17px] leading-[1.45] text-soft">
+          Cross 200 in a single month and this bill plus the next six are charged at unprotected
+          rates. Check where you stand from a photo of your bill.
+        </p>
+        <div className="mt-auto flex flex-col gap-[10px] pt-12">
+          <Link href="/manual" className={buttonPrimary}>
+            Type it in
+          </Link>
+        </div>
+      </main>
+      {/* Outside main, so it keeps the page footer (contentinfo) landmark. */}
+      <Footer />
+    </>
   );
 }

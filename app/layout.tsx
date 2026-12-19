@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
-import { Archivo } from "next/font/google";
-import Footer from "@/components/Footer";
+import { Archivo, Archivo_Narrow } from "next/font/google";
+import TopBar from "@/components/TopBar";
 import "./globals.css";
 
 // DESIGN.md (Type): Archivo for all UI text.
 const archivo = Archivo({
   subsets: ["latin"],
   variable: "--font-archivo",
+});
+
+// DESIGN.md (Type): Archivo Narrow Bold for numbers only (wheels, rupees, pace).
+const archivoNarrow = Archivo_Narrow({
+  subsets: ["latin"],
+  weight: "700",
+  variable: "--font-archivo-narrow",
 });
 
 export const metadata: Metadata = {
@@ -19,11 +26,14 @@ export const metadata: Metadata = {
 // max content width 420 on desktop in a centred column.
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${archivo.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${archivo.variable} ${archivoNarrow.variable} h-full antialiased`}
+    >
       <body className="flex min-h-full flex-col bg-enamel font-sans text-ink">
         <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col px-6">
+          <TopBar />
           {children}
-          <Footer />
         </div>
       </body>
     </html>

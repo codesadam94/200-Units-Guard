@@ -10,18 +10,34 @@
   --color-rule: #c3cac4;
   --color-bezel: #c7cdc6;
   --color-red: #c8352e;
+  /* Phase red is 4.2:1 on enamel, under the 4.5:1 needed for small text. Small red text
+     uses this darker red (5.5:1), as DESIGN.md does with yellow-text. */
+  --color-red-text: #a82c26;
   --color-yellow: #e3a20b;
   --color-yellow-text: #8a6200;
   --color-blue: #2456a6;
 }
 
-/* Fonts from DESIGN.md (Type): Archivo for all UI text. */
+/* Fonts from DESIGN.md (Type): Archivo for all UI text, Archivo Narrow Bold for numbers. */
 @theme inline {
   --font-sans: var(--font-archivo);
+  --font-narrow: var(--font-archivo-narrow);
 }
 
 /* DESIGN.md (Accessibility): visible focus ring, 2 px ink outline, 2 px offset. */
 :focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
+}
+/* DESIGN.md (Components): an input shows focus with a 2 px ink border instead. */
+input:focus-visible {
+  outline: none;
+}
+
+/* DESIGN.md (Colour tokens): meter wheel gradients, vertical. */
+.wheel {
+  background: linear-gradient(to bottom, #14171a, #3a4148, #14171a);
+}
+.wheel-red {
+  background: linear-gradient(to bottom, #8e1f1a, #d2453c, #8e1f1a);
 }
