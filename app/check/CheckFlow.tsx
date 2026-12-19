@@ -13,6 +13,8 @@ import { fromExtraction, monthTitle, resultQuery, type CheckValues } from "./val
 
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // /api/read takes photos up to 4 MB
 const BUSY = "Photo reading is busy right now. Please try again in a minute, or type your bill in.";
+const TOO_MANY =
+  "Too many photo reads from this connection. Please wait a few minutes, or type your bill in.";
 
 type Phase =
   | { kind: "pick" }
@@ -80,6 +82,12 @@ export default function CheckFlow() {
         // upload adds time, so the browser waits as long as the server can.
         signal: AbortSignal.timeout(60_000),
       });
+      // The Vercel firewall limits photo reads per connection. Its 429 may not be our JSON,
+      // so its body is not read.
+      if (response.status === 429) {
+        setPhase({ kind: "error", message: TOO_MANY });
+        return;
+      }
       const data = (await response.json().catch(() => null)) as
         | (Extraction & { error?: undefined })
         | { error: string }
