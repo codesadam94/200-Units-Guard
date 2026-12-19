@@ -112,15 +112,19 @@ export type Eligibility = "eligible" | "tou" | "lifeline";
 // Use, or a sanctioned load of 5 kW or more, is never protected, so the app stops there.
 // TARIFF.md T2: lifeline is out of scope for v1, so it gets a note and the manual flow.
 // The Time of Use check runs first. An empty tariff code (manual entry) uses the load only.
-// Spaces and hyphens are dropped before matching, because bill photos give "A-1(b)",
-// "A1 (b)" and similar.
+// Codes are matched as whole words with optional spaces or hyphens, because bill photos
+// give "A-1(b)", "A1 (b)" and similar. "Non-ToU" and "Non Time of Use" describe the
+// protected A-1(a) class (TARIFF.md T1), so those phrases are removed before matching.
+const TOU_CODE = /\ba\s*-?\s*1\s*\(\s*b\s*\)/;
+const TOU_WORDS = /\b(tou|time\s+of\s+use)\b/;
+const NON_TOU_WORDS = /\bnon[\s-]*(tou|time\s+of\s+use)\b/g;
+
 export function eligibility(bill: { tariffCode: string; sanctionedLoadKw: number }): Eligibility {
   checkLoad(bill.sanctionedLoadKw);
-  const code = bill.tariffCode.toLowerCase().replace(/[\s-]/g, "");
+  const code = bill.tariffCode.toLowerCase().replace(NON_TOU_WORDS, " ");
   if (
-    code.includes("a1(b)") ||
-    code.includes("tou") ||
-    code.includes("timeofuse") ||
+    TOU_CODE.test(code) ||
+    TOU_WORDS.test(code) ||
     bill.sanctionedLoadKw >= TARIFF.touLoadThresholdKw
   ) {
     return "tou";

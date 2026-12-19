@@ -99,8 +99,9 @@ test("B: unprotected cost rejects negative units", () => {
 });
 
 // TESTS.md E. Eligibility gate
+// A load under 5 kW, so this row exercises the tariff code and not the load check.
 test("E: tariff code A-1(b) is ineligible as Time of Use", () => {
-  assert.equal(eligibility({ tariffCode: "A-1(b)", sanctionedLoadKw: 6 }), "tou");
+  assert.equal(eligibility({ tariffCode: "A-1(b)", sanctionedLoadKw: 2 }), "tou");
 });
 
 test("E: a 5 kW sanctioned load is ineligible as Time of Use", () => {
@@ -129,6 +130,16 @@ test("E: a code spelling out Time of Use is ineligible", () => {
 
 test("E: an empty tariff code below 5 kW is eligible", () => {
   assert.equal(eligibility({ tariffCode: "", sanctionedLoadKw: 2 }), "eligible");
+});
+
+// TARIFF.md T1 names the protected class "Residential, Non-ToU tariff A-1(a)", so a code
+// that says Non-ToU must never be read as Time of Use.
+test("E: A-1(a) Non-ToU is eligible", () => {
+  assert.equal(eligibility({ tariffCode: "A-1(a) Non-ToU", sanctionedLoadKw: 2 }), "eligible");
+});
+
+test("E: a code spelling out Non Time of Use is eligible", () => {
+  assert.equal(eligibility({ tariffCode: "Non Time of Use", sanctionedLoadKw: 2 }), "eligible");
 });
 
 // TESTS.md F. Protected status from history, newest first, current month first
