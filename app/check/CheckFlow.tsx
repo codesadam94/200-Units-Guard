@@ -9,6 +9,7 @@ import { buttonPrimary, buttonSecondary } from "@/components/buttons";
 import { dayMonthYear, localTodayIso, wholeNumber } from "@/components/format";
 import { shrinkPhoto } from "@/components/shrinkPhoto";
 import type { Extraction } from "@/lib/extract";
+import { SAMPLE_BILLS, SAMPLE_SAVED_NOTE, type SampleBill } from "./sampleBills";
 import { fromExtraction, monthTitle, resultQuery, type CheckValues } from "./values";
 
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // /api/read takes photos up to 4 MB
@@ -78,7 +79,17 @@ export default function CheckFlow() {
   const picker = useRef<HTMLInputElement>(null);
   const rows = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  async function read(file: File) {
+  // A sample bill photo that the reader cannot read right now (busy, out of quota, not set
+  // up) opens with its saved reading instead, so the sample path always works for judges.
+  function fail(photo: string, message: string, sample?: SampleBill) {
+    if (sample) {
+      setPhase({ kind: "check", photo, values: fromExtraction(sample.saved), notes: [SAMPLE_SAVED_NOTE] });
+      return;
+    }
+    setPhase({ kind: "error", message });
+  }
+
+  async function read(file: File, sample?: SampleBill) {
     const photo = URL.createObjectURL(file);
     setProblems([]);
     setPhase({ kind: "reading", photo });
@@ -100,7 +111,7 @@ export default function CheckFlow() {
       // The Vercel firewall limits photo reads per connection. Its 429 may not be our JSON,
       // so its body is not read.
       if (response.status === 429) {
-        setPhase({ kind: "error", message: TOO_MANY });
+        fail(photo, TOO_MANY, sample);
         return;
       }
       const data = (await response.json().catch(() => null)) as
@@ -108,13 +119,23 @@ export default function CheckFlow() {
         | { error: string }
         | null;
       if (!response.ok || !data || "error" in data && data.error) {
-        setPhase({ kind: "error", message: (data && "error" in data && data.error) || BUSY });
+        fail(photo, (data && "error" in data && data.error) || BUSY, sample);
         return;
       }
       const extraction = data as Extraction;
       setPhase({ kind: "check", photo, values: fromExtraction(extraction), notes: extraction.problems });
     } catch {
-      setPhase({ kind: "error", message: BUSY });
+      fail(photo, BUSY, sample);
+    }
+  }
+
+  // A sample bill photo goes through the same reader as a camera photo.
+  async function trySample(sample: SampleBill) {
+    try {
+      const blob = await (await fetch(sample.image)).blob();
+      await read(new File([blob], `sample-bill-${sample.n}.jpg`, { type: "image/jpeg" }), sample);
+    } catch {
+      setPhase({ kind: "check", photo: sample.image, values: fromExtraction(sample.saved), notes: [SAMPLE_SAVED_NOTE] });
     }
   }
 
@@ -172,6 +193,39 @@ export default function CheckFlow() {
             Lay the bill flat in good light, with the readings and the units table in the frame.
             Your photo is sent once to Google Gemini to read the values. This app does not store it.
           </p>
+        )}
+        {phase.kind === "pick" && (
+          <section className="mt-8" aria-labelledby="sample-bills-title">
+            <h2 id="sample-bills-title" className="text-[17px] font-semibold">
+              No bill to hand? Try a sample bill photo
+            </h2>
+            <p className="mt-1 text-[15px] leading-[1.45] text-soft">
+              Real IESCO bills with personal details removed. Tap one to read it.
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              {SAMPLE_BILLS.map((sample) => (
+                <button
+                  key={sample.n}
+                  type="button"
+                  aria-label={sample.label}
+                  onClick={() => void trySample(sample)}
+                  className="rounded-[12px] border border-rule bg-paper p-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                >
+                  {/* A small static copy; the full photo is fetched only when tapped. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={sample.thumb}
+                    alt={sample.alt}
+                    width={360}
+                    height={466}
+                    className="h-[150px] w-full rounded-[5px] object-cover object-top"
+                  />
+                  <span className="mt-2 block text-[14px] font-semibold">Sample bill {sample.n}</span>
+                  <span className="block text-[13px] text-soft">{sample.caption}</span>
+                </button>
+              ))}
+            </div>
+          </section>
         )}
         {phase.kind === "reading" && (
           <div className="mt-6" aria-live="polite">

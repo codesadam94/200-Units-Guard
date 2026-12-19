@@ -242,3 +242,22 @@ test("the meter screen without a bill explains itself", async ({ page }) => {
   await page.goto("/meter");
   await expect(page.getByRole("heading", { name: "Start from your bill" })).toBeVisible();
 });
+
+// TESTS.md G: the date of the reading before the last one must survive a new meter reading,
+// or the updated result loses the late-reading flag.
+test("a typed meter update keeps the late-reading flag", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-07T12:00:00+05:00"));
+  await page.goto(
+    "/result?disco=IESCO&load=2&last=18452&lastDate=2026-11-12&prev=2026-10-09&now=18600&today=2026-12-07&bills=199,197,193,188,171,181",
+  );
+  await expect(page.getByText("Your last bill covered 34 days")).toBeVisible();
+  await page.getByRole("link", { name: "Update with today's meter" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today's meter reading");
+  await page.getByRole("button", { name: "Type it instead" }).click();
+  await page.getByLabel("Today's meter reading").fill("18,646");
+  await page.getByRole("button", { name: "Use this reading" }).click();
+
+  await expect(page.getByRole("img", { name: "6 units left" })).toBeVisible();
+  await expect(page).toHaveURL(/prev=2026-10-09/);
+  await expect(page.getByText("Your last bill covered 34 days")).toBeVisible();
+});
