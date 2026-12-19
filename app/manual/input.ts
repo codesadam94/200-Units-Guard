@@ -1,0 +1,165 @@
+// Manual entry: parse and check what the user typed (or what the result URL carries) before
+// any maths runs. lib/forecast.ts and lib/tariff.ts throw on bad input, so every rule here
+// gives the user a plain message instead. The values travel in the URL, so the result opens
+// in a private window with no stored data (CLAUDE.md, definition of done).
+import { daysBetween } from "@/lib/forecast";
+import { TARIFF, eligibility } from "@/lib/tariff";
+
+export const BILL_COUNT = 6;
+const MAX_READING_AGE_DAYS = 60;
+const MAX_UNITS = 2000;
+
+export type ManualInput = {
+  disco: string;
+  loadKw: number;
+  lastReading: number;
+  lastDate: string; // YYYY-MM-DD
+  todayReading: number;
+  todayDate: string; // YYYY-MM-DD, the user's own today when the form was sent
+  bills: number[]; // units in the last 6 bills, oldest first
+};
+
+export type RawForm = {
+  disco: string;
+  load: string;
+  last: string;
+  lastDate: string;
+  now: string;
+  bills: string[];
+};
+
+export type FieldKey = "load" | "last" | "lastDate" | "now" | "bills" | "today";
+export type Errors = Partial<Record<FieldKey, string>>;
+
+// Bills print readings with commas, such as 18,452. Spaces and commas are ignored.
+function clean(text: string): string {
+  return text.replace(/[\s,]/g, "");
+}
+
+function wholeNumber(text: string): number | null {
+  const value = clean(text);
+  return /^\d+$/.test(value) ? Number(value) : null;
+}
+
+function isIsoDate(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  try {
+    daysBetween(text, text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function validate(raw: RawForm, todayDate: string): { input?: ManualInput; errors: Errors } {
+  const errors: Errors = {};
+
+  if (!isIsoDate(todayDate)) errors.today = "We could not tell today's date. Please try again.";
+
+  // Sanctioned load, in kW.
+  const loadText = clean(raw.load);
+  let loadKw = NaN;
+  if (loadText === "") {
+    errors.load = "Enter the sanctioned load from your bill, in kW.";
+  } else if (!/^\d+(\.\d+)?$/.test(loadText) || Number(loadText) <= 0) {
+    errors.load = "Enter a load above 0, such as 2.";
+  } else {
+    loadKw = Number(loadText);
+    // TARIFF.md T1 and T4: 5 kW and above is Time of Use and never protected.
+    if (eligibility({ tariffCode: "", sanctionedLoadKw: loadKw }) === "tou") {
+      errors.load = `Connections of ${TARIFF.touLoadThresholdKw} kW and above are billed on Time of Use, so the 200-unit rule does not apply.`;
+    }
+  }
+
+  // Reading on the last bill.
+  const lastReading = wholeNumber(raw.last);
+  if (raw.last.trim() === "") errors.last = "Enter the reading printed on your last bill.";
+  else if (lastReading === null) errors.last = "Enter the reading as a whole number, such as 18452.";
+
+  // Date of that reading.
+  if (raw.lastDate === "") {
+    errors.lastDate = "Enter the reading date from your last bill.";
+  } else if (!isIsoDate(raw.lastDate)) {
+    errors.lastDate = "Enter a real date.";
+  } else if (!errors.today) {
+    const age = daysBetween(raw.lastDate, todayDate);
+    if (age < 0) errors.lastDate = "That date is in the future.";
+    else if (age === 0)
+      errors.lastDate =
+        "Your last bill was read today. Come back tomorrow, so there is at least a day of use to go on.";
+    else if (age > MAX_READING_AGE_DAYS)
+      errors.lastDate = `That reading is more than ${MAX_READING_AGE_DAYS} days old. Use the date on your latest bill.`;
+  }
+
+  // Today's meter reading.
+  const todayReading = wholeNumber(raw.now);
+  if (raw.now.trim() === "") errors.now = "Enter the number on your meter today.";
+  else if (todayReading === null) errors.now = "Enter the reading as a whole number, such as 18646.";
+  else if (lastReading !== null && todayReading < lastReading)
+    errors.now = "Today's reading cannot be lower than the reading on your last bill.";
+  else if (lastReading !== null && todayReading - lastReading > MAX_UNITS)
+    errors.now = `That is over ${MAX_UNITS.toLocaleString("en-US")} units since your last bill. Check both readings.`;
+
+  // Units in each of the last 6 bills.
+  const bills = raw.bills.map(wholeNumber);
+  if (raw.bills.length !== BILL_COUNT || raw.bills.some((b) => b.trim() === ""))
+    errors.bills = `Enter the units from each of your last ${BILL_COUNT} bills.`;
+  else if (bills.some((b) => b === null || b > MAX_UNITS))
+    errors.bills = "Units must be whole numbers, such as 181.";
+
+  if (Object.keys(errors).length > 0) return { errors };
+
+  return {
+    errors,
+    input: {
+      disco: raw.disco.trim().slice(0, 20),
+      loadKw,
+      lastReading: lastReading as number,
+      lastDate: raw.lastDate,
+      todayReading: todayReading as number,
+      todayDate,
+      bills: bills as number[],
+    },
+  };
+}
+
+// The result URL, for example
+// /result?disco=IESCO&load=2&last=18452&lastDate=2026-11-12&now=18646&today=2026-12-07&bills=199,197,193,188,171,181
+export function toQuery(input: ManualInput): string {
+  const params = new URLSearchParams({
+    disco: input.disco,
+    load: String(input.loadKw),
+    last: String(input.lastReading),
+    lastDate: input.lastDate,
+    now: String(input.todayReading),
+    today: input.todayDate,
+    bills: input.bills.join(","),
+  });
+  return params.toString();
+}
+
+type SearchParams = Record<string, string | string[] | undefined>;
+
+function first(params: SearchParams, key: string): string {
+  const value = params[key];
+  return (Array.isArray(value) ? value[0] : value) ?? "";
+}
+
+// Raw form values from a URL, used to check a result URL and to refill the form.
+export function rawFromQuery(params: SearchParams): RawForm & { today: string } {
+  const billsText = first(params, "bills");
+  return {
+    disco: first(params, "disco"),
+    load: first(params, "load"),
+    last: first(params, "last"),
+    lastDate: first(params, "lastDate"),
+    now: first(params, "now"),
+    bills: billsText === "" ? Array(BILL_COUNT).fill("") : billsText.split(","),
+    today: first(params, "today"),
+  };
+}
+
+export function fromQuery(params: SearchParams): { input?: ManualInput; errors: Errors } {
+  const raw = rawFromQuery(params);
+  return validate(raw, raw.today);
+}

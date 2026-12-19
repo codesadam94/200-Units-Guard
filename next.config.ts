@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // The project keeps its agent instructions in CLAUDE.md, so `next dev` must not write
+  // an AGENTS.md (agent rules) or add upgrade reminders to it (agentUpgrade).
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
   turbopack: {
     rules: {
       "*.css": {
