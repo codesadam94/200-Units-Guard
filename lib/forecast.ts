@@ -1,13 +1,18 @@
-// Forecast maths: daily rate, forecast at the next reading, daily budget and verdict.
-// Formulas follow SPEC.md 4.2. Functions return raw numbers. The UI rounds for display
-// (whole units for the forecast, 1 decimal for pace) and writes all the words.
-import { TARIFF } from "./tariff.ts";
+// Forecast maths: daily rate, forecast at the next reading, daily budget, verdict and the
+// cost of crossing 200. Formulas follow SPEC.md 4.2 and 4.4. Functions return raw numbers.
+// The UI rounds for display (whole units for the forecast, 1 decimal for pace, the nearest
+// Rs 50 for rupees) and writes all the words.
+import { TARIFF, protectedCost, unprotectedCost } from "./tariff.ts";
 
 export const FORECAST = {
   // SPEC.md 4.2: assume a 30-day cycle unless the bill gives the next reading date.
   cycleDays: 30,
   // SPEC.md 4.2 verdict: a forecast at or under 180 is Safe, up to the 200 limit is Close.
   safeForecastUnits: 180,
+  // Cost of crossing: each month after the crossing month is costed at a flat 180 units,
+  // as in the Figma result frames ("about 180 a month after") and TESTS.md C. Decided on
+  // 2026-12-19 in place of SPEC.md 4.4's same-month-last-year estimate.
+  followingMonthUnits: 180,
 } as const;
 
 export type Verdict = "safe" | "close" | "danger";
@@ -111,6 +116,43 @@ export function forecast(input: {
     cutPerDay,
     daysUntilCross,
     verdict,
+  };
+}
+
+export type CrossingCost = {
+  month1Units: number; // units costed in the crossing month
+  firstMonth: number; // extra rupees in the crossing month
+  followingMonthUnits: number; // units assumed in each later penalty month
+  followingMonths: number; // number of later penalty months (TARIFF.md T1 look-back)
+  perFollowingMonth: number; // extra rupees in each later penalty month
+  total: number; // extra rupees over the crossing bill and the penalty months
+};
+
+// SPEC.md 4.4, cost of crossing the line:
+//   total = [C_unprot(month 1) - C_prot(200)] + 6 x [C_unprot(180) - C_prot(180)]
+// TARIFF.md T1: a month above 200 is unprotected, and so are the 6 after it.
+// Month 1 is the forecast rounded to whole units, as the Figma close frame costs 233 for a
+// 232.8 forecast. A forecast at or under 200 is costed as just crossing, at 201 units, as
+// the Figma safe frame and the SPEC.md 4.5 worked check do.
+export function crossingCost(input: { forecastUnits: number; loadKw: number }): CrossingCost {
+  checkNumber("Forecast units", input.forecastUnits, true);
+  const limit = TARIFF.protectedLimitUnits;
+  const month1Units = Math.max(limit + 1, Math.round(input.forecastUnits));
+  const firstMonth =
+    unprotectedCost(month1Units, input.loadKw) - protectedCost(limit, input.loadKw);
+  // SPEC.md 4.4 caps the later months at 200, the "you behave from now on" case.
+  const followingMonthUnits = Math.min(FORECAST.followingMonthUnits, limit);
+  const perFollowingMonth =
+    unprotectedCost(followingMonthUnits, input.loadKw) -
+    protectedCost(followingMonthUnits, input.loadKw);
+  const followingMonths = TARIFF.lookbackMonths;
+  return {
+    month1Units,
+    firstMonth,
+    followingMonthUnits,
+    followingMonths,
+    perFollowingMonth,
+    total: firstMonth + followingMonths * perFollowingMonth,
   };
 }
 

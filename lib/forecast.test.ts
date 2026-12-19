@@ -3,7 +3,13 @@
 // TESTS.md D prints rates to 3 decimals, so rates and units use a 0.001 tolerance.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDays, daysBetween, forecast, forecastFromDates } from "./forecast.ts";
+import {
+  addDays,
+  crossingCost,
+  daysBetween,
+  forecast,
+  forecastFromDates,
+} from "./forecast.ts";
 
 function assertNear(actual: number | null, expected: number, tolerance = 0.001) {
   assert.ok(
@@ -163,6 +169,59 @@ test("a next reading date from the bill sets the cycle length", () => {
   assert.equal(f.nextReadingDate, "2026-12-14");
   // 194 units * 32 days / 25 days
   assertNear(f.forecastUnits, 248.32);
+});
+
+// TESTS.md C. Cost of crossing (SPEC 4.5 worked check), 2 kW load.
+// Month 1: C_unprot(201) - C_prot(200) = 7,353.10 - 2,955.00 = 4,398.10
+// Each of the next 6 months at 180: C_unprot(180) - C_prot(180) = 5,803.80 - 2,694.80 = 3,109.00
+// Total: 4,398.10 + 6 x 3,109.00 = 23,052.10
+test("C: crossing at 201 units costs 23,052.10 over 7 bills", () => {
+  const c = crossingCost({ forecastUnits: 201, loadKw: 2 });
+  assert.equal(c.month1Units, 201);
+  assertNear(c.firstMonth, 4398.1, 0.01);
+  assert.equal(c.followingMonthUnits, 180);
+  assert.equal(c.followingMonths, 6);
+  assertNear(c.perFollowingMonth, 3109.0, 0.01);
+  assertNear(c.total, 23052.1, 0.01);
+});
+
+// The UI shows rupees rounded to the nearest Rs 50, as on the Figma frames.
+function nearest50(rupees: number) {
+  return Math.round(rupees / 50) * 50;
+}
+
+// Figma frame "2 Result, close to the line": "Rs 24,100 ... if you reach 233 units now".
+// Month 1: 233 x 33.10 + 350 x 2 = 8,412.30, minus 2,955.00 = 5,457.30
+// Total: 5,457.30 + 6 x 3,109.00 = 24,111.30, shown as Rs 24,100
+test("Figma close frame: crossing at the 232.8 forecast costs about Rs 24,100", () => {
+  const f = forecast({ unitsUsed: 194, daysElapsed: 25 });
+  const c = crossingCost({ forecastUnits: f.forecastUnits, loadKw: 2 });
+  assert.equal(c.month1Units, 233);
+  assertNear(c.firstMonth, 5457.3, 0.01);
+  assertNear(c.total, 24111.3, 0.01);
+  assert.equal(nearest50(c.total), 24100);
+});
+
+// Figma frame "7 Result, comfortably safe": "Rs 23,050 ... at 201 units now".
+// A forecast at or under 200 is costed as just crossing, at 201 units.
+test("Figma safe frame: a 178 forecast is costed at 201 units, about Rs 23,050", () => {
+  const f = forecast({ unitsUsed: 89, daysElapsed: 15 });
+  const c = crossingCost({ forecastUnits: f.forecastUnits, loadKw: 2 });
+  assert.equal(c.month1Units, 201);
+  assertNear(c.total, 23052.1, 0.01);
+  assert.equal(nearest50(c.total), 23050);
+});
+
+test("a forecast of 200.4 rounds to 200, so month 1 is still costed at 201", () => {
+  assert.equal(crossingCost({ forecastUnits: 200.4, loadKw: 2 }).month1Units, 201);
+});
+
+test("crossingCost rejects a negative forecast", () => {
+  assert.throws(() => crossingCost({ forecastUnits: -1, loadKw: 2 }), RangeError);
+});
+
+test("crossingCost rejects a load of 0 kW", () => {
+  assert.throws(() => crossingCost({ forecastUnits: 201, loadKw: 0 }), RangeError);
 });
 
 test("forecastFromDates rejects today before the last reading", () => {
