@@ -1,11 +1,10 @@
 import Link from "next/link";
 import Footer from "@/components/Footer";
 import MeterRegister from "@/components/MeterRegister";
-import { buttonPrimary } from "@/components/buttons";
+import { buttonPrimary, buttonSecondary } from "@/components/buttons";
 
-// Home, Figma frame "1 Home". Only working entry points are shown: "Try a sample bill"
-// arrives with build step 4 and "Snap my bill" with step 5, so production never shows a
-// button that leads nowhere.
+// Home, Figma frame "1 Home". Only working entry points are shown: "Snap my bill" arrives
+// with the step 5 screens, so production never shows a button that leads nowhere.
 export default function Home() {
   return (
     <>
@@ -24,7 +23,10 @@ export default function Home() {
           rates. Check where you stand from a photo of your bill.
         </p>
         <div className="mt-auto flex flex-col gap-[10px] pt-12">
-          <Link href="/manual" className={buttonPrimary}>
+          <Link href="/sample" className={buttonPrimary}>
+            Try a sample bill
+          </Link>
+          <Link href="/manual" className={buttonSecondary}>
             Type it in
           </Link>
         </div>
