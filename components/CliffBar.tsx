@@ -29,11 +29,15 @@ export default function CliffBar({
   forecast,
   tone,
   showForecast = true,
+  usedLabel,
+  forecastLabel,
 }: {
   used: number;
   forecast: number;
   tone: Tone;
   showForecast?: boolean;
+  usedLabel?: string; // the Urdu result passes its own words (app/result/strings.ts)
+  forecastLabel?: string;
 }) {
   const limit = TARIFF.protectedLimitUnits;
   const usedPct = percent(used);
@@ -86,14 +90,14 @@ export default function CliffBar({
       </div>
       <div className={`relative text-[13px] font-semibold ${forecastOnOwnRow ? "h-10" : "h-5"}`}>
         <span className="absolute top-0 whitespace-nowrap" style={usedLabelStyle}>
-          {used} used
+          {usedLabel ?? `${used} used`}
         </span>
         {showForecast && (
           <span
             className={`absolute whitespace-nowrap ${FORECAST_TEXT[tone]} ${forecastOnOwnRow ? "top-5" : "top-0"}`}
             style={forecastLabelStyle}
           >
-            {forecast} forecast
+            {forecastLabel ?? `${forecast} forecast`}
           </span>
         )}
       </div>

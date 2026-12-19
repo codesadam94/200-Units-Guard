@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
-// DESIGN.md (Layout): status blocks use a 4 px phase stripe on the left, full height.
+// DESIGN.md (Layout): status blocks use a 4 px phase stripe on the left, full height. The
+// stripe uses the start side, so the Urdu (right-to-left) result has it on the right.
 // Colour carries meaning, but the words always say the same thing (DESIGN.md, Accessibility).
 export type Tone = "red" | "yellow" | "blue";
 
@@ -22,7 +23,7 @@ export default function StatusBlock({
   children: ReactNode;
 }) {
   return (
-    <section className={`border-l-4 pl-4 ${STRIPE[tone]}`}>
+    <section className={`border-s-4 ps-4 ${STRIPE[tone]}`}>
       <h2
         className={
           titleSize === "large"
