@@ -85,3 +85,46 @@ export function unprotectedCost(units: number, loadKw: number): number {
   const slab = unprotectedSlab(units);
   return slab.rate * units + slab.fixedPerKw * loadKw;
 }
+
+export type ProtectedStatus = {
+  isProtected: boolean;
+  // Months before the judged month of the newest month above the limit, or null if none.
+  crossingMonthsAgo: number | null;
+};
+
+// TARIFF.md T1: protected only if the judged month and each of the 6 months before it are
+// at or under 200 units. The input is newest first: index 0 is the month being judged.
+// Entries older than the look-back window are ignored, so a crossing 7 months back no
+// longer counts. Missing months must be filled in by the caller before this is called.
+export function protectedStatus(unitsNewestFirst: readonly number[]): ProtectedStatus {
+  unitsNewestFirst.forEach(checkUnits);
+  const window = unitsNewestFirst.slice(0, TARIFF.lookbackMonths + 1);
+  const index = window.findIndex((units) => units > TARIFF.protectedLimitUnits);
+  return {
+    isProtected: index === -1,
+    crossingMonthsAgo: index === -1 ? null : index,
+  };
+}
+
+export type Eligibility = "eligible" | "tou" | "lifeline";
+
+// SPEC.md 6, first check after reading a bill. TARIFF.md T1 and T4: tariff A-1(b) Time of
+// Use, or a sanctioned load of 5 kW or more, is never protected, so the app stops there.
+// TARIFF.md T2: lifeline is out of scope for v1, so it gets a note and the manual flow.
+// The Time of Use check runs first. An empty tariff code (manual entry) uses the load only.
+// Spaces and hyphens are dropped before matching, because bill photos give "A-1(b)",
+// "A1 (b)" and similar.
+export function eligibility(bill: { tariffCode: string; sanctionedLoadKw: number }): Eligibility {
+  checkLoad(bill.sanctionedLoadKw);
+  const code = bill.tariffCode.toLowerCase().replace(/[\s-]/g, "");
+  if (
+    code.includes("a1(b)") ||
+    code.includes("tou") ||
+    code.includes("timeofuse") ||
+    bill.sanctionedLoadKw >= TARIFF.touLoadThresholdKw
+  ) {
+    return "tou";
+  }
+  if (code.includes("lifeline")) return "lifeline";
+  return "eligible";
+}

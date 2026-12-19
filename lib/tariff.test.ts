@@ -2,7 +2,13 @@
 // Rupee values: energy plus fixed charge, sanctioned load 2 kW, tolerance 0.01 (TESTS.md header).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { protectedCost, unprotectedCost, unprotectedSlab } from "./tariff.ts";
+import {
+  eligibility,
+  protectedCost,
+  protectedStatus,
+  unprotectedCost,
+  unprotectedSlab,
+} from "./tariff.ts";
 
 const LOAD_KW = 2;
 
@@ -90,4 +96,74 @@ test("B boundary: units above 700 fall in the top slab at 47.20", () => {
 
 test("B: unprotected cost rejects negative units", () => {
   assert.throws(() => unprotectedCost(-1, LOAD_KW), RangeError);
+});
+
+// TESTS.md E. Eligibility gate
+test("E: tariff code A-1(b) is ineligible as Time of Use", () => {
+  assert.equal(eligibility({ tariffCode: "A-1(b)", sanctionedLoadKw: 6 }), "tou");
+});
+
+test("E: a 5 kW sanctioned load is ineligible as Time of Use", () => {
+  assert.equal(eligibility({ tariffCode: "", sanctionedLoadKw: 5 }), "tou");
+});
+
+test("E: 4.9 kW on A-1(a) is eligible", () => {
+  assert.equal(eligibility({ tariffCode: "A-1(a)", sanctionedLoadKw: 4.9 }), "eligible");
+});
+
+test("E: a tariff code that mentions lifeline gets the lifeline note", () => {
+  assert.equal(eligibility({ tariffCode: "A-1(a) Lifeline", sanctionedLoadKw: 1 }), "lifeline");
+});
+
+test("E: a tariff code that mentions ToU is ineligible whatever the load", () => {
+  assert.equal(eligibility({ tariffCode: "A-1 ToU", sanctionedLoadKw: 2 }), "tou");
+});
+
+test("E: an OCR-style code A1 (b) without the hyphen is still Time of Use", () => {
+  assert.equal(eligibility({ tariffCode: "A1 (b)", sanctionedLoadKw: 2 }), "tou");
+});
+
+test("E: a code spelling out Time of Use is ineligible", () => {
+  assert.equal(eligibility({ tariffCode: "Time of Use", sanctionedLoadKw: 2 }), "tou");
+});
+
+test("E: an empty tariff code below 5 kW is eligible", () => {
+  assert.equal(eligibility({ tariffCode: "", sanctionedLoadKw: 2 }), "eligible");
+});
+
+// TESTS.md F. Protected status from history, newest first, current month first
+test("F: all months at 200 or under is protected", () => {
+  assert.deepEqual(protectedStatus([180, 190, 170, 160, 150, 140, 130]), {
+    isProtected: true,
+    crossingMonthsAgo: null,
+  });
+});
+
+test("F: a crossing 2 months ago is unprotected", () => {
+  assert.deepEqual(protectedStatus([180, 190, 201, 160, 150, 140, 130]), {
+    isProtected: false,
+    crossingMonthsAgo: 2,
+  });
+});
+
+test("F: a crossing 6 months ago is the last penalty month", () => {
+  assert.deepEqual(protectedStatus([180, 190, 170, 160, 150, 140, 201]), {
+    isProtected: false,
+    crossingMonthsAgo: 6,
+  });
+});
+
+test("F: a crossing 7 months ago is outside the window", () => {
+  assert.deepEqual(protectedStatus([180, 190, 170, 160, 150, 140, 130, 201]), {
+    isProtected: true,
+    crossingMonthsAgo: null,
+  });
+});
+
+test("F: exactly 200 in the current month is still protected", () => {
+  assert.equal(protectedStatus([200, 190, 170, 160, 150, 140, 130]).isProtected, true);
+});
+
+test("F: the newest crossing is reported when there are two", () => {
+  assert.equal(protectedStatus([180, 250, 170, 210, 150, 140, 130]).crossingMonthsAgo, 1);
 });
