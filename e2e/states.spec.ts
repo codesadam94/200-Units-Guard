@@ -66,6 +66,16 @@ test("a late reading close to 200 warns that this pace crosses tomorrow", async 
     }),
   ).toBeVisible();
   await expect(page.getByRole("img", { name: "5 units left" })).toBeVisible();
+  // Overdue, the forecast equals the units used, so the bar shows only the used label.
+  await expect(page.getByRole("img", { name: "195 units used, limit 200" })).toBeVisible();
+  await expect(page.getByText("195 forecast")).toHaveCount(0);
+  await expect(page.getByText("195 used", { exact: true })).toBeVisible();
+});
+
+test("an on-time result keeps the forecast on the bar", async ({ page }) => {
+  await page.goto("/result?sample=close");
+  await expect(page.getByRole("img", { name: "194 units used, forecast 233, limit 200" })).toBeVisible();
+  await expect(page.getByText("233 forecast", { exact: true })).toBeVisible();
 });
 
 test("on the 30th day the reading is due today", async ({ page }) => {

@@ -76,7 +76,7 @@ export default function ResultView({ input }: { input: ResultInput }) {
   const canShare = status.isProtected && unitsLeft > 0;
   // Once the 30-day cycle has ended, the forecast is only the units used so far, but units
   // keep counting until the meter is read (TARIFF.md T6). So the headline says how late the
-  // reading is and when this pace crosses 200 (Abeer, 20 Dec: wording only, maths unchanged).
+  // reading is and when this pace crosses 200 (decided 20 Dec: wording only, maths unchanged).
   const overdue = status.isProtected && f.daysLeft === 0 && f.unitsLeft > 0;
   // The same household with a new reading for today: /meter changes only those two values.
   const updateQuery = toQuery({
@@ -140,7 +140,12 @@ export default function ResultView({ input }: { input: ResultInput }) {
         </div>
 
         <div className="mt-8">
-          <CliffBar used={shownUsed} forecast={shownForecast} tone={tone} />
+          <CliffBar
+            used={shownUsed}
+            forecast={shownForecast}
+            tone={tone}
+            showForecast={f.daysLeft > 0}
+          />
         </div>
 
         <div className="mt-8">
@@ -204,7 +209,7 @@ export default function ResultView({ input }: { input: ResultInput }) {
             "Update with today's meter" follows, as on the frames (build step 7). */}
         <div className="mt-10 flex flex-col gap-[10px]">
           {canShare && <ShareButton unitsLeft={unitsLeft} />}
-          {/* Samples keep their own "today" on /meter (Abeer, 20 Dec), so frame 9 works on any day. */}
+          {/* Samples keep their own "today" on /meter (decided 20 Dec), so frame 9 works on any day. */}
           <Link
             href={`/meter?${updateQuery}${input.source.kind === "sample" ? "&keepDate=1" : ""}`}
             className={canShare ? buttonSecondary : buttonPrimary}
