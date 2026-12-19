@@ -2,7 +2,7 @@
 // before the "Check what we read" screen shows it (SPEC.md 6).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkExtraction } from "./extract.ts";
+import { ReadError, checkExtraction, readBill } from "./extract.ts";
 import { SAMPLES } from "./samples.ts";
 
 // The close sample's bill, exactly as the model should return it for a clean photo.
@@ -97,4 +97,124 @@ test("a missing disco and tariff code are reported but numbers still pass", () =
   assert.equal(result.bill.tariff_code, undefined);
   assert.equal(result.bill.present_reading, 18452);
   assert.equal(result.complete, false);
+});
+
+// readBill sends one photo to Gemini and checks the JSON it returns. These tests use a fake
+// fetch, so they need no API key and no network.
+type Call = { url: string; init: RequestInit };
+
+function fakeFetch(response: Response, calls: Call[] = []): typeof fetch {
+  return (async (url: string | URL | Request, init?: RequestInit) => {
+    calls.push({ url: String(url), init: init ?? {} });
+    return response;
+  }) as typeof fetch;
+}
+
+function geminiReply(text: string, status = 200) {
+  return new Response(
+    JSON.stringify({ candidates: [{ content: { parts: [{ text }], role: "model" } }] }),
+    { status, headers: { "Content-Type": "application/json" } },
+  );
+}
+
+const PHOTO = new Uint8Array([1, 2, 3]);
+
+test("readBill sends the photo, key and JSON schema to the Gemini model", async () => {
+  const calls: Call[] = [];
+  await readBill({
+    image: PHOTO,
+    mimeType: "image/jpeg",
+    apiKey: "test-key",
+    fetchFn: fakeFetch(geminiReply(JSON.stringify(CLEAN)), calls),
+  });
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/v1beta\/models\/gemini-3\.8-flash:generateContent$/);
+  const headers = calls[0].init.headers as Record<string, string>;
+  assert.equal(headers["x-goog-api-key"], "test-key");
+  const body = JSON.parse(String(calls[0].init.body));
+  const parts = body.contents[0].parts;
+  assert.ok(parts.some((p: { text?: string }) => typeof p.text === "string" && p.text.length > 0));
+  assert.deepEqual(
+    parts.find((p: { inline_data?: unknown }) => p.inline_data).inline_data,
+    { mime_type: "image/jpeg", data: "AQID" },
+  );
+  assert.equal(body.generationConfig.responseMimeType, "application/json");
+  for (const field of [
+    "disco",
+    "tariff_code",
+    "reading_date",
+    "previous_reading_date",
+    "present_reading",
+    "previous_reading",
+    "units_this_bill",
+    "history",
+    "sanctioned_load_kw",
+    "confidence",
+  ]) {
+    assert.ok(body.generationConfig.responseSchema.required.includes(field), field);
+  }
+});
+
+test("readBill uses a different model when one is given", async () => {
+  const calls: Call[] = [];
+  await readBill({
+    image: PHOTO,
+    mimeType: "image/png",
+    apiKey: "test-key",
+    model: "gemini-other",
+    fetchFn: fakeFetch(geminiReply(JSON.stringify(CLEAN)), calls),
+  });
+  assert.match(calls[0].url, /\/models\/gemini-other:generateContent$/);
+});
+
+test("readBill returns the checked values from a clean reply", async () => {
+  const result = await readBill({
+    image: PHOTO,
+    mimeType: "image/jpeg",
+    apiKey: "test-key",
+    fetchFn: fakeFetch(geminiReply(JSON.stringify(CLEAN))),
+  });
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.bill, CLEAN);
+});
+
+test("readBill fails as upstream when Gemini returns an error status", async () => {
+  await assert.rejects(
+    readBill({
+      image: PHOTO,
+      mimeType: "image/jpeg",
+      apiKey: "secret-key-123",
+      fetchFn: fakeFetch(new Response("quota exceeded", { status: 429 })),
+    }),
+    (error: unknown) => {
+      assert.ok(error instanceof ReadError);
+      assert.equal(error.code, "upstream");
+      assert.ok(!error.message.includes("secret-key-123"), "the key must never appear in errors");
+      return true;
+    },
+  );
+});
+
+test("readBill fails as unreadable when the reply is not JSON", async () => {
+  await assert.rejects(
+    readBill({
+      image: PHOTO,
+      mimeType: "image/jpeg",
+      apiKey: "test-key",
+      fetchFn: fakeFetch(geminiReply("Sorry, I cannot read this.")),
+    }),
+    (error: unknown) => error instanceof ReadError && error.code === "unreadable",
+  );
+});
+
+test("readBill fails as unreadable when Gemini returns no candidates", async () => {
+  await assert.rejects(
+    readBill({
+      image: PHOTO,
+      mimeType: "image/jpeg",
+      apiKey: "test-key",
+      fetchFn: fakeFetch(new Response(JSON.stringify({ candidates: [] }), { status: 200 })),
+    }),
+    (error: unknown) => error instanceof ReadError && error.code === "unreadable",
+  );
 });

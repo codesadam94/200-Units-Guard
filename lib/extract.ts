@@ -152,3 +152,135 @@ export function checkExtraction(raw: unknown): Extraction {
   const complete = problems.length === (lowConfidence ? 1 : 0);
   return { bill, unclearMonths, problems, complete };
 }
+
+// Reading the photo with Gemini (SPEC.md 6). Server only: the route calls this with the key
+// from process.env, so the key never reaches the browser. The photo is sent once and is
+// neither stored nor logged.
+
+// Current model for image understanding in the Gemini API docs, checked 2026-12-19.
+export const GEMINI_MODEL = "gemini-3.8-flash";
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
+
+export const EXTRACTION_PROMPT = [
+  "This is a photo of a Pakistani electricity bill.",
+  "Read these values exactly as printed. Do not guess.",
+  "disco: the company name, such as IESCO, LESCO, FESCO, GEPCO or K-Electric.",
+  'tariff_code: the tariff as printed, such as "A-1(a)" or "A-1(b)".',
+  "reading_date and previous_reading_date: the present and previous meter reading dates, as YYYY-MM-DD.",
+  "present_reading and previous_reading: the meter readings, as whole numbers without commas.",
+  "units_this_bill: the units billed this month.",
+  'history: the monthly units table, newest month first, up to 12 months, each as { month: "NOV 26", units }.',
+  "sanctioned_load_kw: the sanctioned load in kW.",
+  "confidence: from 0 to 1, how sure you are that every value is right.",
+  "Use null for any value that is missing or unclear on the photo, including a history month whose units cannot be read.",
+].join("\n");
+
+// Gemini response schema (OpenAPI subset, as in the Gemini structured output docs).
+export const EXTRACTION_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    disco: { type: "STRING", nullable: true },
+    tariff_code: { type: "STRING", nullable: true },
+    reading_date: { type: "STRING", nullable: true },
+    previous_reading_date: { type: "STRING", nullable: true },
+    present_reading: { type: "INTEGER", nullable: true },
+    previous_reading: { type: "INTEGER", nullable: true },
+    units_this_bill: { type: "INTEGER", nullable: true },
+    history: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          month: { type: "STRING" },
+          units: { type: "INTEGER", nullable: true },
+        },
+        required: ["month", "units"],
+      },
+    },
+    sanctioned_load_kw: { type: "NUMBER", nullable: true },
+    confidence: { type: "NUMBER" },
+  },
+  required: [
+    "disco",
+    "tariff_code",
+    "reading_date",
+    "previous_reading_date",
+    "present_reading",
+    "previous_reading",
+    "units_this_bill",
+    "history",
+    "sanctioned_load_kw",
+    "confidence",
+  ],
+};
+
+export type ReadErrorCode = "upstream" | "unreadable";
+
+// "upstream": Gemini could not be reached or refused the request.
+// "unreadable": Gemini answered, but not with bill values.
+export class ReadError extends Error {
+  code: ReadErrorCode;
+  constructor(code: ReadErrorCode, message: string) {
+    super(message);
+    this.name = "ReadError";
+    this.code = code;
+  }
+}
+
+export async function readBill(input: {
+  image: Uint8Array;
+  mimeType: string;
+  apiKey: string;
+  model?: string;
+  fetchFn?: typeof fetch;
+  signal?: AbortSignal;
+}): Promise<Extraction> {
+  const fetchFn = input.fetchFn ?? fetch;
+  const model = input.model ?? GEMINI_MODEL;
+  const body = {
+    contents: [
+      {
+        parts: [
+          { text: EXTRACTION_PROMPT },
+          {
+            inline_data: {
+              mime_type: input.mimeType,
+              data: Buffer.from(input.image).toString("base64"),
+            },
+          },
+        ],
+      },
+    ],
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseSchema: EXTRACTION_SCHEMA,
+      temperature: 0,
+    },
+  };
+
+  let response: Response;
+  try {
+    response = await fetchFn(`${GEMINI_URL}/${model}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": input.apiKey },
+      body: JSON.stringify(body),
+      signal: input.signal,
+    });
+  } catch {
+    throw new ReadError("upstream", "Gemini could not be reached.");
+  }
+  if (!response.ok) {
+    throw new ReadError("upstream", `Gemini returned status ${response.status}.`);
+  }
+
+  let text = "";
+  try {
+    const reply = (await response.json()) as {
+      candidates?: { content?: { parts?: { text?: string }[] } }[];
+    };
+    text = (reply.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
+    return checkExtraction(JSON.parse(text));
+  } catch {
+    throw new ReadError("unreadable", "Gemini did not return bill values.");
+  }
+}
