@@ -132,7 +132,7 @@ export default function ResultView({ input }: { input: ResultInput }) {
         <div className="mt-8">
           <PacePair
             pace={oneDecimal(f.dailyRate)}
-            safePace={f.safeDailyRate === null ? "0.0" : oneDecimal(f.safeDailyRate)}
+            safePace={f.safeDailyRate === null ? null : oneDecimal(f.safeDailyRate)}
             safeUntil={dayMonth(f.nextReadingDate)}
           />
         </div>
