@@ -8,10 +8,13 @@ const CLOSE_URL =
 const SAFE_URL =
   "/result?disco=IESCO&load=2&last=18452&lastDate=2026-11-12&now=18541&today=2026-11-27&bills=199,197,193,188,171,181";
 
-async function fillForm(page: Page, values: { load: string; now: string; lastDate?: string }) {
+async function fillForm(
+  page: Page,
+  values: { load: string; now: string; lastDate?: string; last?: string },
+) {
   await page.getByLabel("Electricity company").fill("IESCO");
   await page.getByLabel("Sanctioned load (kW)").fill(values.load);
-  await page.getByLabel("Reading on your last bill").fill("18,452");
+  await page.getByLabel("Reading on your last bill").fill(values.last ?? "18,452");
   await page.getByLabel("Date of that reading").fill(values.lastDate ?? "2026-11-12");
   await page.getByLabel("Today's meter reading").fill(values.now);
   for (const [i, units] of BILLS.entries()) await page.locator(`#bill-${i}`).fill(units);
@@ -58,6 +61,35 @@ test("close to the line: typed numbers give the frame 2 result", async ({ page }
     page.getByText("Under 200 every month. Closest call was June at 199."),
   ).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("smart meter decimal readings are accepted and units are rounded", async ({ page }) => {
+  // Real IESCO smart meter (2026-12-19): 2744 to 2818.95 is 74.95 units.
+  await page.clock.setFixedTime(new Date("2026-12-07T12:00:00+05:00"));
+  await page.goto("/manual");
+  await fillForm(page, { load: "1.95", last: "2,744", now: "2,818.95" });
+  await page.getByRole("button", { name: "Show my units" }).click();
+  await expect(page).toHaveURL(/\/result\?.*now=2818\.95/);
+  await expect(page.getByRole("img", { name: "125 units left" })).toBeVisible();
+  await expect(
+    page.getByText(
+      "You have used 75 units in 25 days, about 3.0 a day. The next reading is in 5 days.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("75 used")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "At your pace you will finish near 90." }),
+  ).toBeVisible();
+});
+
+test("a reading with more than 2 decimals gets a plain message", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-07T12:00:00+05:00"));
+  await page.goto("/manual");
+  await fillForm(page, { load: "2", now: "18,646.125" });
+  await page.getByRole("button", { name: "Show my units" }).click();
+  await expect(
+    page.getByText("Enter the reading as a number, such as 18646 or 2818.95."),
+  ).toBeVisible();
 });
 
 test("comfortably safe: frame 7 numbers and the SPEC 4.5 worked check", async ({ page }) => {

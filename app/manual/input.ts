@@ -41,6 +41,13 @@ function wholeNumber(text: string): number | null {
   return /^\d+$/.test(value) ? Number(value) : null;
 }
 
+// Smart (AMI) meters print readings with decimals, such as 2818.95 (real IESCO bills,
+// 2026-12-19), so meter readings take up to 2 decimals. Bill units stay whole numbers.
+function meterReading(text: string): number | null {
+  const value = clean(text);
+  return /^\d+(\.\d{1,2})?$/.test(value) ? Number(value) : null;
+}
+
 function isIsoDate(text: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
   try {
@@ -72,9 +79,10 @@ export function validate(raw: RawForm, todayDate: string): { input?: ManualInput
   }
 
   // Reading on the last bill.
-  const lastReading = wholeNumber(raw.last);
+  const lastReading = meterReading(raw.last);
   if (raw.last.trim() === "") errors.last = "Enter the reading printed on your last bill.";
-  else if (lastReading === null) errors.last = "Enter the reading as a whole number, such as 18452.";
+  else if (lastReading === null)
+    errors.last = "Enter the reading as a number, such as 18452 or 2818.95.";
 
   // Date of that reading.
   if (raw.lastDate === "") {
@@ -92,9 +100,10 @@ export function validate(raw: RawForm, todayDate: string): { input?: ManualInput
   }
 
   // Today's meter reading.
-  const todayReading = wholeNumber(raw.now);
+  const todayReading = meterReading(raw.now);
   if (raw.now.trim() === "") errors.now = "Enter the number on your meter today.";
-  else if (todayReading === null) errors.now = "Enter the reading as a whole number, such as 18646.";
+  else if (todayReading === null)
+    errors.now = "Enter the reading as a number, such as 18646 or 2818.95.";
   else if (lastReading !== null && todayReading < lastReading)
     errors.now = "Today's reading cannot be lower than the reading on your last bill.";
   else if (lastReading !== null && todayReading - lastReading > MAX_UNITS)
