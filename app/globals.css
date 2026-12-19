@@ -53,6 +53,24 @@ input:focus-visible {
   }
 }
 
+/* DESIGN.md (Prototype flow): the share card overlay dissolves in over 0.25 s. */
+@keyframes share-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.share-fade {
+  animation: share-fade 250ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .share-fade {
+    animation: none;
+  }
+}
+
 /* DESIGN.md (Colour tokens): meter wheel gradients, vertical. */
 .wheel {
   background: linear-gradient(to bottom, #14171a, #3a4148, #14171a);
