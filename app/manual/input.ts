@@ -6,21 +6,25 @@ import { daysBetween } from "@/lib/forecast";
 import { TARIFF, eligibility } from "@/lib/tariff";
 
 export const BILL_COUNT = 6;
+// A bill photo can give up to 12 months, all of which the result shows (Figma frame 2).
+export const MAX_BILLS = 12;
 const MAX_READING_AGE_DAYS = 60;
 const MAX_UNITS = 2000;
 
 export type ManualInput = {
   disco: string;
+  tariffCode: string; // "" when typed in, as printed when read from a bill photo
   loadKw: number;
   lastReading: number;
   lastDate: string; // YYYY-MM-DD
   todayReading: number;
   todayDate: string; // YYYY-MM-DD, the user's own today when the form was sent
-  bills: number[]; // units in the last 6 bills, oldest first
+  bills: number[]; // units in the last 6 to 12 bills, oldest first
 };
 
 export type RawForm = {
   disco: string;
+  tariff?: string; // only from a bill photo
   load: string;
   last: string;
   lastDate: string;
@@ -109,9 +113,13 @@ export function validate(raw: RawForm, todayDate: string): { input?: ManualInput
   else if (lastReading !== null && todayReading - lastReading > MAX_UNITS)
     errors.now = `That is over ${MAX_UNITS.toLocaleString("en-US")} units since your last bill. Check both readings.`;
 
-  // Units in each of the last 6 bills.
+  // Units in each of the last 6 bills (up to 12 from a bill photo).
   const bills = raw.bills.map(wholeNumber);
-  if (raw.bills.length !== BILL_COUNT || raw.bills.some((b) => b.trim() === ""))
+  if (
+    raw.bills.length < BILL_COUNT ||
+    raw.bills.length > MAX_BILLS ||
+    raw.bills.some((b) => b.trim() === "")
+  )
     errors.bills = `Enter the units from each of your last ${BILL_COUNT} bills.`;
   else if (bills.some((b) => b === null || b > MAX_UNITS))
     errors.bills = "Units must be whole numbers, such as 181.";
@@ -122,6 +130,7 @@ export function validate(raw: RawForm, todayDate: string): { input?: ManualInput
     errors,
     input: {
       disco: raw.disco.trim().slice(0, 20),
+      tariffCode: (raw.tariff ?? "").trim().slice(0, 20),
       loadKw,
       lastReading: lastReading as number,
       lastDate: raw.lastDate,
@@ -144,12 +153,13 @@ export function toQuery(input: ManualInput): string {
     today: input.todayDate,
     bills: input.bills.join(","),
   });
+  if (input.tariffCode) params.set("tariff", input.tariffCode);
   return params.toString();
 }
 
-type SearchParams = Record<string, string | string[] | undefined>;
+export type SearchParams = Record<string, string | string[] | undefined>;
 
-function first(params: SearchParams, key: string): string {
+export function first(params: SearchParams, key: string): string {
   const value = params[key];
   return (Array.isArray(value) ? value[0] : value) ?? "";
 }
@@ -159,6 +169,7 @@ export function rawFromQuery(params: SearchParams): RawForm & { today: string } 
   const billsText = first(params, "bills");
   return {
     disco: first(params, "disco"),
+    tariff: first(params, "tariff"),
     load: first(params, "load"),
     last: first(params, "last"),
     lastDate: first(params, "lastDate"),

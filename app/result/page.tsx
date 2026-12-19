@@ -3,7 +3,7 @@ import Link from "next/link";
 import { buttonPrimary } from "@/components/buttons";
 import { sampleById } from "@/lib/samples";
 import { eligibility } from "@/lib/tariff";
-import { fromQuery } from "../manual/input";
+import { first, fromQuery } from "../manual/input";
 import { fromManual, fromSample } from "./input";
 import ResultView from "./ResultView";
 import TouScreen from "./TouScreen";
@@ -39,6 +39,18 @@ export default async function ResultPage({ searchParams }: PageProps<"/result">)
       return <TouScreen loadKw={sample.sanctioned_load_kw} tariffCode={sample.tariff_code} />;
     }
     return <ResultView input={fromSample(sample)} />;
+  }
+
+  // A bill photo can carry a Time of Use tariff or a load of 5 kW and above. That stops at
+  // the frame 4 screen before any other check (SPEC.md 6, TARIFF.md T1 and T4).
+  const load = Number(first(params, "load"));
+  const tariff = first(params, "tariff");
+  if (
+    Number.isFinite(load) &&
+    load > 0 &&
+    eligibility({ tariffCode: tariff, sanctionedLoadKw: load }) === "tou"
+  ) {
+    return <TouScreen loadKw={load} tariffCode={tariff} />;
   }
 
   const { input } = fromQuery(params);

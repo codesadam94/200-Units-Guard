@@ -19,7 +19,8 @@ export default function TouScreen({ loadKw, tariffCode }: { loadKw: number; tari
           The 200-unit rule does not apply to this connection.
         </h1>
         <p className="mt-4 text-[17px] leading-[1.45] text-soft">
-          Your bill shows a sanctioned load of {loadKw} kW on tariff {tariffCode}. Connections of{" "}
+          Your bill shows a sanctioned load of {loadKw} kW
+          {tariffCode ? ` on tariff ${tariffCode}` : ""}. Connections of{" "}
           {TARIFF.touLoadThresholdKw} kW and above are billed on Time of Use, so there is no
           protected rate to lose.
         </p>
