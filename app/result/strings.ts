@@ -65,6 +65,9 @@ export type ResultText = {
   anotherSample: string;
   changeNumbers: string;
   backToStart: string;
+  savedHere: string; // the bill is remembered on this phone (app/savedBill.ts)
+  deleteSaved: string;
+  savedDeleted: string;
   making: string;
   send: string;
   save: string;
@@ -124,6 +127,9 @@ const en: ResultText = {
   anotherSample: "Try another sample",
   changeNumbers: "Change my numbers",
   backToStart: "Back to start",
+  savedHere: "This bill is saved on this phone for next time.",
+  deleteSaved: "Delete saved bill",
+  savedDeleted: "Saved bill deleted.",
   making: "Making your card",
   send: "Send on WhatsApp",
   save: "Save image",
@@ -186,6 +192,9 @@ const ur: ResultText = {
   changeNumbers: "اپنے نمبر بدلیں", // row 42
   // Not on the sheet: drafted on 20 Dec for review on the PR preview.
   backToStart: "شروع پر واپس جائیں",
+  savedHere: "یہ بل اگلی بار کے لیے اس فون پر محفوظ ہے۔", // saved-bill sheet row S6
+  deleteSaved: "محفوظ بل مٹائیں", // row S3
+  savedDeleted: "محفوظ بل مٹا دیا گیا۔", // row S4
   making: "آپ کا کارڈ بن رہا ہے", // row 46
   send: "واٹس ایپ پر بھیجیں", // row 47
   save: "تصویر محفوظ کریں", // row 48

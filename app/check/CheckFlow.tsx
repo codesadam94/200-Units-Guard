@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import BottomSheet from "@/components/BottomSheet";
 import FieldRow from "@/components/FieldRow";
 import { buttonPrimary, buttonSecondary } from "@/components/buttons";
-import { dayMonthYear, localTodayIso, wholeNumber } from "@/components/format";
+import { dayMonthYear, localTodayIso, readingNumber, wholeNumber } from "@/components/format";
 import { shrinkPhoto } from "@/components/shrinkPhoto";
 import type { Extraction } from "@/lib/extract";
 import { SAMPLE_BILLS, SAMPLE_SAVED_NOTE, type SampleBill } from "./sampleBills";
@@ -63,6 +63,13 @@ const FIELDS: Record<
     inputMode: "decimal",
   },
 };
+
+// Today's reading can only be higher than the bill's present reading, so the sheet says so.
+function todayHint(present: string): string {
+  const value = Number(present.replace(/[\s,]/g, ""));
+  if (present.trim() === "" || !Number.isFinite(value)) return FIELDS.today.hint;
+  return `Higher than ${readingNumber(value)}, the present reading on this bill. ${FIELDS.today.hint}`;
+}
 
 // Readings may carry decimals (smart meters), so they are shown as typed when not whole.
 function shownNumber(value: string): string {
@@ -336,7 +343,9 @@ export default function CheckFlow() {
           label={"field" in editing ? FIELDS[editing.field].label : `${monthTitle(editing.month)} units`}
           hint={
             "field" in editing
-              ? FIELDS[editing.field].hint
+              ? editing.field === "today"
+                ? todayHint(v.present)
+                : FIELDS[editing.field].hint
               : "The units for this month in the history table on your bill."
           }
           inputMode={"field" in editing ? FIELDS[editing.field].inputMode : "numeric"}

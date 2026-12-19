@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Footer from "@/components/Footer";
 import MeterRegister from "@/components/MeterRegister";
+import SavedBillCard from "@/components/SavedBillCard";
 import { buttonPrimary, buttonSecondary } from "@/components/buttons";
 
 // Home, Figma frame "1 Home". Only working entry points are shown: "Snap my bill" appears
@@ -24,6 +25,8 @@ export default function Home() {
           Cross 200 in a single month and this bill plus the next six are charged at unprotected
           rates. Check where you stand from a photo of your bill.
         </p>
+        {/* A bill remembered on this phone: next time, only today's meter reading. */}
+        <SavedBillCard />
         <div className="mt-auto flex flex-col gap-[10px] pt-12">
           <Link href="/sample" className={buttonPrimary}>
             Try a sample bill

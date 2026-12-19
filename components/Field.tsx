@@ -9,12 +9,15 @@ export default function Field({
   id,
   label,
   error,
+  hint,
   ...input
 }: {
   id: string;
   label: string;
   error?: string;
+  hint?: string; // a short help line under the field, read out with it
 } & InputHTMLAttributes<HTMLInputElement>) {
+  const describedBy = [hint ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ");
   return (
     <div>
       <label htmlFor={id} className="block text-[14px] text-soft">
@@ -24,10 +27,15 @@ export default function Field({
         id={id}
         name={id}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={describedBy || undefined}
         className={`mt-2 h-[46px] ${inputClass}`}
         {...input}
       />
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1 text-[14px] text-soft">
+          {hint}
+        </p>
+      )}
       {error && (
         <p id={`${id}-error`} className="mt-1 text-[14px] text-red-text">
           {error}

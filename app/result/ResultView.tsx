@@ -4,6 +4,7 @@
 // lib/tariff.ts. This file only chooses words and rounds for display, following the
 // Figma result frames.
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import CliffBar from "@/components/CliffBar";
 import CostBlock from "@/components/CostBlock";
 import Footer from "@/components/Footer";
@@ -29,6 +30,7 @@ import {
 } from "@/lib/forecast";
 import { TARIFF, protectedStatus } from "@/lib/tariff";
 import { toQuery } from "../manual/input";
+import { deleteBill, isSameBill, saveBill, useSavedBill, type SavedBill } from "../savedBill";
 import type { ResultInput } from "./input";
 import { RESULT_TEXT, type Lang, type ResultText } from "./strings";
 
@@ -37,8 +39,29 @@ const TONE: Record<Verdict, Tone> = { safe: "blue", close: "yellow", danger: "re
 // lang "ur" shows the same result in Urdu (decided 20 Dec): right to left in Noto Nastaliq
 // Urdu, words from app/result/strings.ts. The meter register, cliff bar and history bars stay
 // left to right with Western digits, as on bills and the Urdu Home.
+// The bill behind a typed or photographed result, as remembered on this phone.
+function billOf(input: ResultInput): SavedBill {
+  return {
+    disco: input.disco,
+    tariffCode: input.tariffCode,
+    loadKw: input.loadKw,
+    lastReading: input.lastReading,
+    lastDate: input.lastDate,
+    previousDate: input.previousDate,
+    bills: input.bills.map((b) => b.units),
+  };
+}
+
 export default function ResultView({ input, lang = "en" }: { input: ResultInput; lang?: Lang }) {
   const t = RESULT_TEXT[lang];
+  // A typed or photographed bill is remembered on this phone, so next time only today's
+  // meter reading is needed (app/savedBill.ts). Samples are never saved.
+  const savedBill = useSavedBill();
+  const [deletedHere, setDeletedHere] = useState(false);
+  useEffect(() => {
+    if (input.source.kind === "manual") saveBill(billOf(input));
+  }, [input]);
+  const showSaved = input.source.kind === "manual" && isSameBill(savedBill, billOf(input));
   const urdu = lang === "ur";
   const unitsUsed = input.todayReading - input.lastReading;
   const f = forecastFromDates({
@@ -235,6 +258,27 @@ export default function ResultView({ input, lang = "en" }: { input: ResultInput;
             {t.backToStart}
           </Link>
         </div>
+        {deletedHere && !showSaved ? (
+          <p role="status" className="mt-4 text-[14px] text-soft">
+            {t.savedDeleted}
+          </p>
+        ) : (
+          showSaved && (
+            <p className="mt-4 text-[14px] leading-[1.45] text-soft">
+              {t.savedHere}{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  deleteBill();
+                  setDeletedHere(true);
+                }}
+                className="font-semibold text-ink underline underline-offset-2"
+              >
+                {t.deleteSaved}
+              </button>
+            </p>
+          )
+        )}
       </main>
       {/* Outside main, so it keeps the page footer (contentinfo) landmark. */}
       <Footer lang={lang} />
