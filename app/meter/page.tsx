@@ -34,5 +34,16 @@ export default async function MeterPage({ searchParams }: PageProps<"/meter">) {
       </main>
     );
   }
-  return <MeterForm input={input} backHref={`/result?${toQuery(input)}`} keepDate={keepDate} />;
+  // A sample, or a result that came from one, is never saved on the phone (app/savedBill.ts),
+  // so both ways out of this screen keep the mark.
+  const fromSample = keepDate || first(params, "from") === "sample";
+  const mark = fromSample ? "&from=sample" : "";
+  return (
+    <MeterForm
+      input={input}
+      backHref={`/result?${toQuery(input)}${mark}`}
+      keepDate={keepDate}
+      fromSample={fromSample}
+    />
+  );
 }

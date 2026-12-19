@@ -52,16 +52,26 @@ function billOf(input: ResultInput): SavedBill {
   };
 }
 
-export default function ResultView({ input, lang = "en" }: { input: ResultInput; lang?: Lang }) {
+export default function ResultView({
+  input,
+  lang = "en",
+  fromSample = false,
+}: {
+  input: ResultInput;
+  lang?: Lang;
+  fromSample?: boolean; // reached from a sample by a meter update or a sample bill photo
+}) {
   const t = RESULT_TEXT[lang];
   // A typed or photographed bill is remembered on this phone, so next time only today's
-  // meter reading is needed (app/savedBill.ts). Samples are never saved.
+  // meter reading is needed (app/savedBill.ts). Samples, and results reached from one, are
+  // never saved.
+  const remember = input.source.kind === "manual" && !fromSample;
   const savedBill = useSavedBill();
   const [deletedHere, setDeletedHere] = useState(false);
   useEffect(() => {
-    if (input.source.kind === "manual") saveBill(billOf(input));
-  }, [input]);
-  const showSaved = input.source.kind === "manual" && isSameBill(savedBill, billOf(input));
+    if (remember) saveBill(billOf(input));
+  }, [input, remember]);
+  const showSaved = remember && isSameBill(savedBill, billOf(input));
   const urdu = lang === "ur";
   const unitsUsed = input.todayReading - input.lastReading;
   const f = forecastFromDates({
@@ -240,7 +250,7 @@ export default function ResultView({ input, lang = "en" }: { input: ResultInput;
           {canShare && <ShareButton unitsLeft={unitsLeft} words={t} />}
           {/* Samples keep their own "today" on /meter (decided 20 Dec), so frame 9 works on any day. */}
           <Link
-            href={`/meter?${updateQuery}${input.source.kind === "sample" ? "&keepDate=1" : ""}`}
+            href={`/meter?${updateQuery}${input.source.kind === "sample" ? "&keepDate=1" : fromSample ? "&from=sample" : ""}`}
             className={canShare ? buttonSecondary : buttonPrimary}
           >
             {t.update}

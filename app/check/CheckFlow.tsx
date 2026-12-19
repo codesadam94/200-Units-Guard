@@ -21,7 +21,8 @@ type Phase =
   | { kind: "pick" }
   | { kind: "reading"; photo: string }
   | { kind: "error"; message: string }
-  | { kind: "check"; photo: string; values: CheckValues; notes: string[] };
+  // sample: read from a sample bill photo, so its result is never saved on the phone.
+  | { kind: "check"; photo: string; values: CheckValues; notes: string[]; sample?: boolean };
 
 type FieldKey =
   | "disco"
@@ -90,7 +91,7 @@ export default function CheckFlow() {
   // up) opens with its saved reading instead, so the sample path always works for judges.
   function fail(photo: string, message: string, sample?: SampleBill) {
     if (sample) {
-      setPhase({ kind: "check", photo, values: fromExtraction(sample.saved), notes: [SAMPLE_SAVED_NOTE] });
+      setPhase({ kind: "check", photo, values: fromExtraction(sample.saved), notes: [SAMPLE_SAVED_NOTE], sample: true });
       return;
     }
     setPhase({ kind: "error", message });
@@ -130,7 +131,13 @@ export default function CheckFlow() {
         return;
       }
       const extraction = data as Extraction;
-      setPhase({ kind: "check", photo, values: fromExtraction(extraction), notes: extraction.problems });
+      setPhase({
+        kind: "check",
+        photo,
+        values: fromExtraction(extraction),
+        notes: extraction.problems,
+        sample: Boolean(sample),
+      });
     } catch {
       fail(photo, BUSY, sample);
     }
@@ -142,7 +149,13 @@ export default function CheckFlow() {
       const blob = await (await fetch(sample.image)).blob();
       await read(new File([blob], `sample-bill-${sample.n}.jpg`, { type: "image/jpeg" }), sample);
     } catch {
-      setPhase({ kind: "check", photo: sample.image, values: fromExtraction(sample.saved), notes: [SAMPLE_SAVED_NOTE] });
+      setPhase({
+        kind: "check",
+        photo: sample.image,
+        values: fromExtraction(sample.saved),
+        notes: [SAMPLE_SAVED_NOTE],
+        sample: true,
+      });
     }
   }
 
@@ -170,7 +183,8 @@ export default function CheckFlow() {
     if (phase.kind !== "check") return;
     const { href, problems: found } = resultQuery(phase.values, localTodayIso());
     setProblems(found);
-    if (href) router.push(href);
+    // A sample's result is marked so it is never saved on the phone (app/savedBill.ts).
+    if (href) router.push(phase.sample ? `${href}&from=sample` : href);
   }
 
   const fileInput = (

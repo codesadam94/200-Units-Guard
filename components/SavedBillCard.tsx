@@ -60,7 +60,7 @@ export default function SavedBillCard({ lang = "en" }: { lang?: "en" | "ur" }) {
       aria-label={lang === "ur" ? "محفوظ بل" : "Saved bill"}
       className="mt-6 rounded-[12px] border border-rule bg-paper p-4"
     >
-      <p className={`text-[16px] leading-[1.45] ${urdu}`}>
+      <p className={`text-[16px] ${lang === "ur" ? "font-urdu leading-[2]" : "leading-[1.45]"}`}>
         {tooOld ? w.tooOld(disco, w.date(bill.lastDate)) : w.saved(disco, w.date(bill.lastDate))}
       </p>
       <div className="mt-3 flex flex-col gap-[10px]">

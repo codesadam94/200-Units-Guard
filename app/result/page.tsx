@@ -79,7 +79,9 @@ export default async function ResultPage({ searchParams }: PageProps<"/result">)
       />
     );
   }
-  return <ResultView input={fromManual(input)} lang={lang} />;
+  // from=sample marks a result reached from a sample (a meter update or a sample bill photo),
+  // which is never saved on the phone (app/savedBill.ts).
+  return <ResultView input={fromManual(input)} lang={lang} fromSample={first(params, "from") === "sample"} />;
 }
 
 function Problem({

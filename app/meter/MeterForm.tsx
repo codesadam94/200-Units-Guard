@@ -39,10 +39,12 @@ export default function MeterForm({
   input,
   backHref,
   keepDate = false,
+  fromSample = false,
 }: {
   input: ManualInput;
   backHref: string;
   keepDate?: boolean; // a sample household: keep its own "today" instead of the real date
+  fromSample?: boolean; // a sample's result is never saved on the phone (app/savedBill.ts)
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("start");
@@ -150,7 +152,7 @@ export default function MeterForm({
       }
       return;
     }
-    router.push(`/result?${toQuery(updated)}`);
+    router.push(`/result?${toQuery(updated)}${fromSample ? "&from=sample" : ""}`);
   }
 
   const panel = (
