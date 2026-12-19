@@ -26,6 +26,7 @@ import {
 } from "@/components/format";
 import { crossingCost, forecastFromDates, readingGap, type Verdict } from "@/lib/forecast";
 import { TARIFF, protectedStatus } from "@/lib/tariff";
+import { toQuery } from "../manual/input";
 import type { ResultInput } from "./input";
 
 const TONE: Record<Verdict, Tone> = { safe: "blue", close: "yellow", danger: "red" };
@@ -67,6 +68,17 @@ export default function ResultView({ input }: { input: ResultInput }) {
   const shownUsed = Math.round(unitsUsed);
   const unitsLeft = Math.max(0, Math.floor(f.unitsLeft));
   const canShare = status.isProtected && unitsLeft > 0;
+  // The same household with a new reading for today: /meter changes only those two values.
+  const updateQuery = toQuery({
+    disco: input.disco,
+    tariffCode: input.tariffCode,
+    loadKw: input.loadKw,
+    lastReading: input.lastReading,
+    lastDate: input.lastDate,
+    todayReading: input.todayReading,
+    todayDate: input.todayDate,
+    bills: input.bills.map((b) => b.units),
+  });
   const usedLine = `You have used ${shownUsed} units in ${days(f.daysElapsed)}, about ${oneDecimal(f.dailyRate)} a day.`;
   const nextLine =
     f.daysLeft === 0
@@ -175,18 +187,18 @@ export default function ResultView({ input }: { input: ResultInput }) {
 
         {/* Frames 2 and 7: "Share on WhatsApp" leads. The card's words ("before our bill
             jumps") fit a protected household with units left, so only then is it offered.
-            "Update with today's meter" (step 7) joins these when it works. */}
+            "Update with today's meter" follows, as on the frames (build step 7). */}
         <div className="mt-10 flex flex-col gap-[10px]">
           {canShare && <ShareButton unitsLeft={unitsLeft} />}
+          <Link href={`/meter?${updateQuery}`} className={canShare ? buttonSecondary : buttonPrimary}>
+            Update with today&apos;s meter
+          </Link>
           {input.source.kind === "sample" ? (
-            <Link href="/sample" className={canShare ? buttonSecondary : buttonPrimary}>
+            <Link href="/sample" className={buttonSecondary}>
               Try another sample
             </Link>
           ) : (
-            <Link
-              href={`/manual?${input.source.query}`}
-              className={canShare ? buttonSecondary : buttonPrimary}
-            >
+            <Link href={`/manual?${input.source.query}`} className={buttonSecondary}>
               Change my numbers
             </Link>
           )}
