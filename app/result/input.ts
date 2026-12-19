@@ -20,13 +20,14 @@ export type ResultInput = {
   bills: ResultBill[]; // oldest first, the last bill at the end
 };
 
-// Typed in: 6 bills, the last one being the month of its reading date.
+// Typed in, or confirmed on the Check screen after a bill photo: 6 to 12 bills, the last one
+// being the month of its reading date.
 export function fromManual(input: ManualInput): ResultInput {
   const lastMonth = monthIndex(input.lastDate);
   return {
     source: { kind: "manual", query: toQuery(input) },
     disco: input.disco,
-    tariffCode: "",
+    tariffCode: input.tariffCode,
     loadKw: input.loadKw,
     lastReading: input.lastReading,
     lastDate: input.lastDate,

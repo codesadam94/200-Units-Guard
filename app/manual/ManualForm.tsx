@@ -23,11 +23,16 @@ export default function ManualForm({ initial }: { initial: RawForm }) {
   const router = useRouter();
   const [form, setForm] = useState<RawForm>({
     disco: initial.disco,
+    tariff: initial.tariff,
     load: initial.load,
     last: initial.last,
     lastDate: initial.lastDate,
     now: initial.now,
-    bills: initial.bills.length === BILL_COUNT ? initial.bills : Array(BILL_COUNT).fill(""),
+    // A photo result can carry up to 12 bills. The form shows the last 6.
+    bills:
+      initial.bills.length >= BILL_COUNT
+        ? initial.bills.slice(-BILL_COUNT)
+        : Array(BILL_COUNT).fill(""),
   });
   const [errors, setErrors] = useState<Errors>({});
 
