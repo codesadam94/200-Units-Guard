@@ -76,7 +76,9 @@ export default function CheckFlow() {
       const response = await fetch("/api/read", {
         method: "POST",
         body,
-        signal: AbortSignal.timeout(45_000),
+        // /api/read may try two models for up to 20 s each (maxDuration 60), and a phone
+        // upload adds time, so the browser waits as long as the server can.
+        signal: AbortSignal.timeout(60_000),
       });
       const data = (await response.json().catch(() => null)) as
         | (Extraction & { error?: undefined })
