@@ -131,6 +131,8 @@ export default function MeterForm({
         load: String(input.loadKw),
         last: String(input.lastReading),
         lastDate: input.lastDate,
+        // TESTS.md G: keep the reading before the last one, so the late-reading flag survives.
+        prevDate: input.previousDate ?? "",
         now: reading,
         bills: input.bills.map(String),
       },

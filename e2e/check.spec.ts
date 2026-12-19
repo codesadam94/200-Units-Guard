@@ -242,3 +242,52 @@ test("the bill and meter photo pickers let a phone choose a saved photo", async 
   );
   expect(await page.getByLabel("Photo of your meter").evaluate((el) => el.hasAttribute("capture"))).toBe(false);
 });
+
+// Judges do not have a bill to photograph, so Snap my bill offers two sample photos: real
+// IESCO bills with personal details removed and a SAMPLE watermark (CLAUDE.md). A sample goes
+// through the same photo reader as a camera photo.
+async function trySample(page: Page, n: 1 | 2, status: number, body: object) {
+  const posted: string[] = [];
+  await page.route("**/api/read", async (route) => {
+    posted.push(route.request().postDataBuffer()?.toString("latin1") ?? "");
+    await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+  });
+  await page.goto("/check");
+  await page.getByRole("button", { name: new RegExp(`^Try sample bill ${n}`) }).click();
+  return posted;
+}
+
+test("a sample bill photo is read like a camera photo, with nothing to upload", async ({ page }) => {
+  const posted = await trySample(page, 1, 200, extraction());
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check what we read");
+  expect(posted).toHaveLength(1);
+  expect(posted[0]).toContain('name="photo"');
+  expect(posted[0]).toContain("Content-Type: image/jpeg");
+  await expect(page.getByRole("button", { name: "Company: IESCO" })).toBeVisible();
+});
+
+// SPEC.md 10: if photo reading is busy or out of quota during judging, a sample still opens,
+// with the reading the photo reader gave for it on 2026-12-19.
+for (const status of [502, 429, 503]) {
+  test(`a sample bill photo shows its saved reading when the reader answers ${status}`, async ({
+    page,
+  }) => {
+    await trySample(page, 2, status, { error: "Photo reading is busy right now." });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check what we read");
+    await expect(
+      page.getByText("Photo reading is busy, so this shows the saved reading of this sample."),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Present reading: 3133.99" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Units this bill: 102" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sanctioned load: 1.95 kW" })).toBeVisible();
+  });
+}
+
+test("both sample bill photos load and are marked as samples", async ({ page }) => {
+  await page.goto("/check");
+  for (const n of [1, 2]) {
+    const image = page.getByAltText(new RegExp(`^SAMPLE: redacted IESCO bill ${n}`));
+    await expect(image).toBeVisible();
+    expect(await image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+  }
+});
