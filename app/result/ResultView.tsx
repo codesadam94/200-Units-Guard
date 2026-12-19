@@ -192,7 +192,7 @@ export default function ResultView({ input, lang = "en" }: { input: ResultInput;
           <p className="mt-1 text-[15px] leading-[1.45] text-soft">{historyLine(t, bills)}</p>
           {/* Urdu text starts at the right edge, where the chart's "200" label sits above the
               bars, so the Urdu screen leaves more room above the chart. */}
-          <div className={urdu ? "mt-10" : "mt-6"} dir="ltr">
+          <div className={urdu ? "mt-14" : "mt-6"} dir="ltr">
             <HistoryBars bills={bills} />
           </div>
         </section>
