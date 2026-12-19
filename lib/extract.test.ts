@@ -2,7 +2,13 @@
 // before the "Check what we read" screen shows it (SPEC.md 6).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ReadError, checkExtraction, readBill } from "./extract.ts";
+import {
+  ATTEMPT_TIMEOUT_MS,
+  GEMINI_MODELS,
+  ReadError,
+  checkExtraction,
+  readBill,
+} from "./extract.ts";
 import { SAMPLES } from "./samples.ts";
 
 // The close sample's bill, exactly as the model should return it for a clean photo.
@@ -128,7 +134,7 @@ test("readBill sends the photo, key and JSON schema to the Gemini model", async 
     fetchFn: fakeFetch(geminiReply(JSON.stringify(CLEAN)), calls),
   });
   assert.equal(calls.length, 1);
-  assert.match(calls[0].url, /\/v1beta\/models\/gemini-3\.5-flash-lite:generateContent$/);
+  assert.match(calls[0].url, /\/v1beta\/models\/gemini-3\.1-flash-lite:generateContent$/);
   const headers = calls[0].init.headers as Record<string, string>;
   assert.equal(headers["x-goog-api-key"], "test-key");
   const body = JSON.parse(String(calls[0].init.body));
@@ -395,9 +401,58 @@ test("readBill retries a busy model on the second model", async () => {
     ),
   });
   assert.equal(calls.length, 2);
-  assert.match(calls[0].url, /gemini-3\.5-flash-lite:/);
-  assert.match(calls[1].url, /gemini-3\.1-flash-lite:/);
+  assert.match(calls[0].url, /gemini-3\.1-flash-lite:/);
+  assert.match(calls[1].url, /gemini-3\.5-flash-lite:/);
   assert.equal(result.complete, true);
+});
+
+// On 2026-12-19 evening, gemini-3.5-flash-lite stalled past 20 s on most meter photos while
+// gemini-3.1-flash-lite answered in 2 to 10 s, so 3.1 goes first and each model gets 8 s.
+test("the faster gemini-3.1-flash-lite is tried first, with 8 s per attempt", () => {
+  assert.deepEqual(GEMINI_MODELS, ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]);
+  assert.equal(ATTEMPT_TIMEOUT_MS, 8_000);
+});
+
+test("readBill reports each attempt's model, status and time", async () => {
+  const attempts: { model: string; status: number | string; ms: number }[] = [];
+  await readBill({
+    image: PHOTO,
+    mimeType: "image/jpeg",
+    apiKey: "test-key",
+    onAttempt: (attempt) => attempts.push(attempt),
+    fetchFn: fetchSequence(
+      [() => new Response("busy", { status: 503 }), () => geminiReply(JSON.stringify(REAL_BILL_1))],
+      [],
+    ),
+  });
+  assert.deepEqual(
+    attempts.map(({ model, status }) => ({ model, status })),
+    [
+      { model: "gemini-3.1-flash-lite", status: 503 },
+      { model: "gemini-3.5-flash-lite", status: 200 },
+    ],
+  );
+  assert.ok(attempts.every((a) => Number.isFinite(a.ms) && a.ms >= 0));
+});
+
+test("readBill reports a timed-out attempt as timeout", async () => {
+  const attempts: { model: string; status: number | string; ms: number }[] = [];
+  const calls: Call[] = [];
+  const hang = () =>
+    new Promise<Response>((_, reject) => {
+      const signal = calls[calls.length - 1].init.signal as AbortSignal;
+      signal.addEventListener("abort", () => reject(signal.reason));
+    });
+  await readBill({
+    image: PHOTO,
+    mimeType: "image/jpeg",
+    apiKey: "test-key",
+    attemptTimeoutMs: 20,
+    onAttempt: (attempt) => attempts.push(attempt),
+    fetchFn: fetchSequence([hang, () => geminiReply(JSON.stringify(REAL_BILL_1))], calls),
+  });
+  assert.equal(attempts[0].status, "timeout");
+  assert.equal(attempts[1].status, 200);
 });
 
 test("readBill retries when the first model does not answer in time", async () => {
