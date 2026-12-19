@@ -10,6 +10,7 @@ import Footer from "@/components/Footer";
 import HistoryBars from "@/components/HistoryBars";
 import MeterRegister from "@/components/MeterRegister";
 import PacePair from "@/components/PacePair";
+import ShareButton from "@/components/ShareButton";
 import StatusBlock, { type Tone } from "@/components/StatusBlock";
 import { buttonPrimary, buttonSecondary } from "@/components/buttons";
 import {
@@ -65,6 +66,7 @@ export default function ResultView({ input }: { input: ResultInput }) {
   // display only. Units left round down, so the screen never shows more room than there is.
   const shownUsed = Math.round(unitsUsed);
   const unitsLeft = Math.max(0, Math.floor(f.unitsLeft));
+  const canShare = status.isProtected && unitsLeft > 0;
   const usedLine = `You have used ${shownUsed} units in ${days(f.daysElapsed)}, about ${oneDecimal(f.dailyRate)} a day.`;
   const nextLine =
     f.daysLeft === 0
@@ -171,15 +173,20 @@ export default function ResultView({ input }: { input: ResultInput }) {
           </div>
         )}
 
-        {/* "Share on WhatsApp" (step 8) and "Update with today's meter" (step 7) join these
-            when they work. */}
+        {/* Frames 2 and 7: "Share on WhatsApp" leads. The card's words ("before our bill
+            jumps") fit a protected household with units left, so only then is it offered.
+            "Update with today's meter" (step 7) joins these when it works. */}
         <div className="mt-10 flex flex-col gap-[10px]">
+          {canShare && <ShareButton unitsLeft={unitsLeft} />}
           {input.source.kind === "sample" ? (
-            <Link href="/sample" className={buttonPrimary}>
+            <Link href="/sample" className={canShare ? buttonSecondary : buttonPrimary}>
               Try another sample
             </Link>
           ) : (
-            <Link href={`/manual?${input.source.query}`} className={buttonPrimary}>
+            <Link
+              href={`/manual?${input.source.query}`}
+              className={canShare ? buttonSecondary : buttonPrimary}
+            >
               Change my numbers
             </Link>
           )}
