@@ -42,9 +42,41 @@ test("once the next reading is due, the screen says so instead of a past safe-pa
     `/result?disco=IESCO&load=2&last=18452&lastDate=2026-11-01&now=18560&today=2026-12-07&bills=${BILLS}`,
   );
   await expect(page.getByText("The next reading is due now.", { exact: false })).toBeVisible();
+  // 108 used in 36 days is 3 a day, so the 92 units left last about 31 more days.
+  await expect(
+    page.getByText("Your reading is 6 days late. At your pace you will cross 200 in 31 days.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText("At your pace you will finish near", { exact: false })).toHaveCount(0);
   await expect(page.getByText("Due now", { exact: true })).toBeVisible();
   await expect(page.getByText("units count until it is read")).toBeVisible();
   await expect(page.getByText("Safe pace until", { exact: false })).toHaveCount(0);
+});
+
+test("a late reading close to 200 warns that this pace crosses tomorrow", async ({ page }) => {
+  // 195 used in 36 days (about 5.4 a day), 6 days past the 30-day cycle: the forecast alone
+  // would say "finish near 195", but 5 units is less than a day at this pace.
+  await page.goto(
+    `/result?disco=IESCO&load=2&last=18452&lastDate=2026-11-01&now=18647&today=2026-12-07&bills=${BILLS}`,
+  );
+  await expect(
+    page.getByText("Your reading is 6 days late. At your pace you will cross 200 tomorrow.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("img", { name: "5 units left" })).toBeVisible();
+});
+
+test("on the 30th day the reading is due today", async ({ page }) => {
+  await page.goto(
+    `/result?disco=IESCO&load=2&last=18452&lastDate=2026-11-07&now=18542&today=2026-12-07&bills=${BILLS}`,
+  );
+  await expect(
+    page.getByText("Your reading is due today. At your pace you will cross 200 in 37 days.", {
+      exact: true,
+    }),
+  ).toBeVisible();
 });
 
 test("the 404 and lifeline pages fit without sideways scrolling", async ({ page }) => {
