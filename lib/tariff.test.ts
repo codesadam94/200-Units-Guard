@@ -2,7 +2,9 @@
 // Rupee values: energy plus fixed charge, sanctioned load 2 kW, tolerance 0.01 (TESTS.md header).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
+  TARIFF,
   eligibility,
   protectedCost,
   protectedStatus,
@@ -18,6 +20,64 @@ function assertRupees(actual: number, expected: number) {
     `expected Rs ${expected}, got Rs ${actual}`,
   );
 }
+
+// The constants in lib/tariff.ts must match TARIFF.md exactly. These tests read TARIFF.md
+// itself, so a rate changed in one place and not the other fails the build.
+const tariffMd = readFileSync(new URL("../TARIFF.md", import.meta.url), "utf8");
+const tableRows = [
+  ...tariffMd.matchAll(/^\| (Protected|Unprotected) \| ([^|]+) \| ([\d.]+) \| (\d+) \|\r?$/gm),
+].map((m) => ({
+  category: m[1],
+  units: m[2].trim(),
+  rate: Number(m[3]),
+  fixedPerKw: Number(m[4]),
+}));
+
+function upperBound(units: string) {
+  return units.startsWith("above") ? Infinity : Number(units.split("-")[1]);
+}
+
+test("TARIFF.md T3: protected slabs match the table", () => {
+  const rows = tableRows.filter((r) => r.category === "Protected");
+  assert.equal(rows.length, 2);
+  assert.deepEqual(
+    TARIFF.protectedSlabs,
+    rows.map((r) => ({ upTo: upperBound(r.units), rate: r.rate, fixedPerKw: r.fixedPerKw })),
+  );
+});
+
+test("TARIFF.md T3: unprotected slabs match the table", () => {
+  const rows = tableRows.filter((r) => r.category === "Unprotected");
+  assert.equal(rows.length, 8);
+  assert.deepEqual(
+    TARIFF.unprotectedSlabs,
+    rows.map((r) => ({ upTo: upperBound(r.units), rate: r.rate, fixedPerKw: r.fixedPerKw })),
+  );
+});
+
+test("TARIFF.md T4: Time of Use rates match", () => {
+  const rates = /Peak ([\d.]+) Rs\/kWh, off-peak ([\d.]+) Rs\/kWh/.exec(tariffMd);
+  const fixed = /Fixed (\d+) Rs\/kW\/month on the higher/.exec(tariffMd);
+  assert.ok(rates && fixed, "Time of Use lines not found in TARIFF.md");
+  assert.deepEqual(TARIFF.tou, {
+    peakRate: Number(rates[1]),
+    offPeakRate: Number(rates[2]),
+    fixedPerKw: Number(fixed[1]),
+  });
+});
+
+test("TARIFF.md T1: config values match", () => {
+  const value = (name: string) => {
+    const match = new RegExp(`${name} = "?([^"\\r\\n]+)"?`).exec(tariffMd);
+    assert.ok(match, `${name} not found in TARIFF.md`);
+    return match[1];
+  };
+  assert.equal(TARIFF.protectedLimitUnits, Number(value("PROTECTED_LIMIT_UNITS")));
+  assert.equal(TARIFF.lookbackMonths, Number(value("LOOKBACK_MONTHS")));
+  assert.equal(TARIFF.touLoadThresholdKw, Number(value("TOU_LOAD_THRESHOLD_KW")));
+  assert.equal(TARIFF.source, value("TARIFF_SOURCE"));
+  assert.equal(TARIFF.checked, value("TARIFF_CHECKED"));
+});
 
 // TESTS.md A. Protected cost C_prot(u)
 test("A: protected cost at 50 units is 927.00", () => {
