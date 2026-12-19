@@ -164,6 +164,22 @@ test("a busy reader asks to try again, with Retake photo", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Retake photo" })).toBeVisible();
 });
 
+test("the firewall's rate limit (429, not our JSON) gets its own plain message", async ({
+  page,
+}) => {
+  await page.route("**/api/read", (route) =>
+    route.fulfill({ status: 429, contentType: "text/html", body: "<h1>Too Many Requests</h1>" }),
+  );
+  await page.goto("/check");
+  await page.getByLabel("Photo of your bill").setInputFiles(PHOTO);
+  await expect(
+    page.getByText(
+      "Too many photo reads from this connection. Please wait a few minutes, or type your bill in.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Type it in instead" })).toBeVisible();
+});
+
 test("the Check screen fits without sideways scrolling", async ({ page }) => {
   await snap(page, 200, extraction());
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check what we read");
