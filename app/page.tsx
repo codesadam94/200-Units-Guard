@@ -8,26 +8,29 @@ import { buttonPrimary } from "@/components/buttons";
 // button that leads nowhere.
 export default function Home() {
   return (
-    <main className="flex flex-1 flex-col">
-      <div className="mt-12">
-        <MeterRegister value="199" label="A meter reading 199" />
-      </div>
-      <p className="mt-4 text-[14px] text-soft">
-        A meter at 199. One more unit changes your bill.
-      </p>
-      <h1 className="mt-12 text-[36px] font-bold leading-[1.1] tracking-[-0.02em]">
-        How close is your home to 200 units?
-      </h1>
-      <p className="mt-5 text-[17px] leading-[1.45] text-soft">
-        Cross 200 in a single month and this bill plus the next six are charged at
-        unprotected rates. Check where you stand from a photo of your bill.
-      </p>
-      <div className="mt-auto flex flex-col gap-[10px] pt-12">
-        <Link href="/manual" className={buttonPrimary}>
-          Type it in
-        </Link>
-      </div>
+    <>
+      <main className="flex flex-1 flex-col">
+        <div className="mt-12">
+          <MeterRegister value="199" label="A meter reading 199" />
+        </div>
+        <p className="mt-4 text-[14px] text-soft">
+          A meter at 199. One more unit changes your bill.
+        </p>
+        <h1 className="mt-12 text-[36px] font-bold leading-[1.1] tracking-[-0.02em]">
+          How close is your home to 200 units?
+        </h1>
+        <p className="mt-5 text-[17px] leading-[1.45] text-soft">
+          Cross 200 in a single month and this bill plus the next six are charged at unprotected
+          rates. Check where you stand from a photo of your bill.
+        </p>
+        <div className="mt-auto flex flex-col gap-[10px] pt-12">
+          <Link href="/manual" className={buttonPrimary}>
+            Type it in
+          </Link>
+        </div>
+      </main>
+      {/* Outside main, so it keeps the page footer (contentinfo) landmark. */}
       <Footer />
-    </main>
+    </>
   );
 }

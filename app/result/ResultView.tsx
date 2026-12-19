@@ -62,94 +62,100 @@ export default function ResultView({ input }: { input: ManualInput }) {
   });
 
   return (
-    <main className="flex flex-1 flex-col">
-      <p className="mt-4 text-[15px] text-soft">
-        {input.disco || "Your"} bill, last read {dayMonth(input.lastDate)}. Today is{" "}
-        {dayMonth(input.todayDate)}.
-      </p>
+    <>
+      <main className="flex flex-1 flex-col">
+        <p className="mt-4 text-[15px] text-soft">
+          {input.disco || "Your"} bill, last read {dayMonth(input.lastDate)}. Today is{" "}
+          {dayMonth(input.todayDate)}.
+        </p>
 
-      <div className="mt-4">
-        <MeterRegister
-          value={String(unitsLeft).padStart(3, "0")}
-          label={`${unitsLeft} units left`}
-        />
-      </div>
-      <p className="mt-2 text-[17px]">
-        {status.isProtected
-          ? "units left before you lose protected rates"
-          : "units left under 200 this month"}
-      </p>
-
-      <div className="mt-8">
-        {status.isProtected ? (
-          <StatusBlock tone={tone} title={verdictTitle(f.verdict, shownForecast, f.unitsLeft, f.daysUntilCross)}>
-            <p>
-              {usedLine} {nextLine}
-            </p>
-          </StatusBlock>
-        ) : (
-          <UnprotectedBlock
-            bills={bills}
-            crossingMonthsAgo={status.crossingMonthsAgo ?? 0}
-            usedLine={usedLine}
+        <div className="mt-4">
+          <MeterRegister
+            value={String(unitsLeft).padStart(3, "0")}
+            label={`${unitsLeft} units left`}
           />
-        )}
-      </div>
+        </div>
+        <p className="mt-2 text-[17px]">
+          {status.isProtected
+            ? "units left before you lose protected rates"
+            : "units left under 200 this month"}
+        </p>
 
-      <div className="mt-8">
-        <CliffBar used={unitsUsed} forecast={shownForecast} tone={tone} />
-      </div>
-
-      <div className="mt-8">
-        <PacePair
-          pace={oneDecimal(f.dailyRate)}
-          safePace={f.safeDailyRate === null ? "0.0" : oneDecimal(f.safeDailyRate)}
-          safeUntil={dayMonth(f.nextReadingDate)}
-        />
-      </div>
-
-      {status.isProtected && (
         <div className="mt-8">
-          <CostBlock
-            label={
-              f.verdict === "danger"
-                ? "Crossing will cost you about"
-                : `If you did cross ${limit}, it would cost about`
-            }
-            amount={rupeesRounded(cost.total)}
-          >
-            <p>
-              {f.verdict === "danger"
-                ? `Over this bill and the next ${countWord(cost.followingMonths)}, if you reach ${cost.month1Units} units now and use about ${cost.followingMonthUnits} a month after.`
-                : `Over this bill and the next ${countWord(cost.followingMonths)}, at ${cost.month1Units} units now and about ${cost.followingMonthUnits} a month after.`}{" "}
-              Estimate, excluding taxes and adjustments.
-            </p>
-            <p className="mt-2">
-              How this is worked out: {rupeesExact(cost.firstMonth)} + {cost.followingMonths} ×{" "}
-              {rupeesExact(cost.perFollowingMonth)} = Rs {rupeesExact(cost.total)}.
-            </p>
-          </CostBlock>
+          {status.isProtected ? (
+            <StatusBlock
+              tone={tone}
+              title={verdictTitle(f.verdict, shownForecast, f.unitsLeft, f.daysUntilCross)}
+            >
+              <p>
+                {usedLine} {nextLine}
+              </p>
+            </StatusBlock>
+          ) : (
+            <UnprotectedBlock
+              bills={bills}
+              crossingMonthsAgo={status.crossingMonthsAgo ?? 0}
+              usedLine={usedLine}
+            />
+          )}
         </div>
-      )}
 
-      <section className="mt-10">
-        <h2 className="text-[20px] font-semibold">Your last {bills.length} bills</h2>
-        <p className="mt-1 text-[15px] leading-[1.45] text-soft">{historyLine(bills)}</p>
-        <div className="mt-6">
-          <HistoryBars bills={bills} />
+        <div className="mt-8">
+          <CliffBar used={unitsUsed} forecast={shownForecast} tone={tone} />
         </div>
-      </section>
 
-      <div className="mt-10 flex flex-col gap-[10px]">
-        <Link href={`/manual?${toQuery(input)}`} className={buttonPrimary}>
-          Change my numbers
-        </Link>
-        <Link href="/" className={buttonSecondary}>
-          Back to start
-        </Link>
-      </div>
+        <div className="mt-8">
+          <PacePair
+            pace={oneDecimal(f.dailyRate)}
+            safePace={f.safeDailyRate === null ? "0.0" : oneDecimal(f.safeDailyRate)}
+            safeUntil={dayMonth(f.nextReadingDate)}
+          />
+        </div>
+
+        {status.isProtected && (
+          <div className="mt-8">
+            <CostBlock
+              label={
+                f.verdict === "danger"
+                  ? "Crossing will cost you about"
+                  : `If you did cross ${limit}, it would cost about`
+              }
+              amount={rupeesRounded(cost.total)}
+            >
+              <p>
+                {f.verdict === "danger"
+                  ? `Over this bill and the next ${countWord(cost.followingMonths)}, if you reach ${cost.month1Units} units now and use about ${cost.followingMonthUnits} a month after.`
+                  : `Over this bill and the next ${countWord(cost.followingMonths)}, at ${cost.month1Units} units now and about ${cost.followingMonthUnits} a month after.`}{" "}
+                Estimate, excluding taxes and adjustments.
+              </p>
+              <p className="mt-2">
+                How this is worked out: {rupeesExact(cost.firstMonth)} + {cost.followingMonths} ×{" "}
+                {rupeesExact(cost.perFollowingMonth)} = Rs {rupeesExact(cost.total)}.
+              </p>
+            </CostBlock>
+          </div>
+        )}
+
+        <section className="mt-10">
+          <h2 className="text-[20px] font-semibold">Your last {bills.length} bills</h2>
+          <p className="mt-1 text-[15px] leading-[1.45] text-soft">{historyLine(bills)}</p>
+          <div className="mt-6">
+            <HistoryBars bills={bills} />
+          </div>
+        </section>
+
+        <div className="mt-10 flex flex-col gap-[10px]">
+          <Link href={`/manual?${toQuery(input)}`} className={buttonPrimary}>
+            Change my numbers
+          </Link>
+          <Link href="/" className={buttonSecondary}>
+            Back to start
+          </Link>
+        </div>
+      </main>
+      {/* Outside main, so it keeps the page footer (contentinfo) landmark. */}
       <Footer />
-    </main>
+    </>
   );
 }
 
@@ -162,7 +168,8 @@ function verdictTitle(
   daysUntilCross: number | null,
 ): string {
   if (verdict === "safe") return `At your pace you will finish near ${shownForecast}.`;
-  if (verdict === "close") return `At your pace you will finish near ${shownForecast}, close to 200.`;
+  if (verdict === "close")
+    return `At your pace you will finish near ${shownForecast}, close to 200.`;
   if (unitsLeft <= 0) return "You have already crossed 200 this month.";
   const whole = Math.max(1, Math.ceil(daysUntilCross ?? 1));
   return `At your pace you will cross 200 ${whole === 1 ? "tomorrow" : `in ${whole} days`}.`;
@@ -193,7 +200,10 @@ function UnprotectedBlock({
   const crossing = bills[bills.length - 1 - crossingMonthsAgo];
   const lastPenaltyMonth = monthName(shiftMonth(crossing.month, TARIFF.lookbackMonths));
   return (
-    <StatusBlock tone="red" title={`You are on unprotected rates until the ${lastPenaltyMonth} bill.`}>
+    <StatusBlock
+      tone="red"
+      title={`You are on unprotected rates until the ${lastPenaltyMonth} bill.`}
+    >
       <p>
         Your {crossing.name} bill was {crossing.units} units, over 200, so that bill and the next{" "}
         {countWord(TARIFF.lookbackMonths)} are charged at unprotected rates. Stay at 200 or under
