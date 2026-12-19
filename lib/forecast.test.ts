@@ -9,6 +9,7 @@ import {
   daysBetween,
   forecast,
   forecastFromDates,
+  readingGap,
 } from "./forecast.ts";
 
 function assertNear(actual: number | null, expected: number, tolerance = 0.001) {
@@ -222,6 +223,24 @@ test("crossingCost rejects a negative forecast", () => {
 
 test("crossingCost rejects a load of 0 kW", () => {
   assert.throws(() => crossingCost({ forecastUnits: 201, loadKw: 0 }), RangeError);
+});
+
+// TESTS.md G. Late-reading flag, set when the gap is above 30 days
+test("G: readings 2026-11-08 and 2026-12-08 are 30 days apart, not late", () => {
+  assert.deepEqual(readingGap("2026-11-08", "2026-12-08"), { days: 30, isLate: false });
+});
+
+test("G: readings 2026-11-05 and 2026-12-09 are 34 days apart, late", () => {
+  assert.deepEqual(readingGap("2026-11-05", "2026-12-09"), { days: 34, isLate: true });
+});
+
+// Figma result frames: "Your last bill covered 34 days. Readings on 9 Oct and 12 Nov."
+test("Figma late-reading block: 9 Oct to 12 Nov is 34 days, late", () => {
+  assert.deepEqual(readingGap("2026-10-09", "2026-11-12"), { days: 34, isLate: true });
+});
+
+test("readingGap rejects a present reading before the previous one", () => {
+  assert.throws(() => readingGap("2026-12-09", "2026-11-05"), RangeError);
 });
 
 test("forecastFromDates rejects today before the last reading", () => {

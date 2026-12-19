@@ -156,6 +156,21 @@ export function crossingCost(input: { forecastUnits: number; loadKw: number }): 
   };
 }
 
+// TARIFF.md T6: billing cycles longer than 30 days push units into upper slabs, so a gap
+// above 30 days between the previous and present readings on the bill is flagged.
+export function readingGap(
+  previousIso: string,
+  presentIso: string,
+): { days: number; isLate: boolean } {
+  const days = daysBetween(previousIso, presentIso);
+  if (days < 0) {
+    throw new RangeError(
+      `The present reading (${presentIso}) is before the previous one (${previousIso})`,
+    );
+  }
+  return { days, isLate: days > TARIFF.lateReadingGapDays };
+}
+
 // The same forecast from dates. SPEC.md 4.2: the cycle runs from the last reading to the
 // next reading date when the bill gives one, otherwise 30 days.
 export function forecastFromDates(input: {
