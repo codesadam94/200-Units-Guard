@@ -3,7 +3,7 @@ import Link from "next/link";
 import { buttonPrimary } from "@/components/buttons";
 import { sampleById } from "@/lib/samples";
 import { eligibility } from "@/lib/tariff";
-import { first, fromQuery, toQuery } from "../manual/input";
+import { first, fromQuery } from "../manual/input";
 import { fromManual, fromSample } from "./input";
 import LifelineScreen from "./LifelineScreen";
 import ResultView from "./ResultView";
@@ -54,13 +54,19 @@ export default async function ResultPage({ searchParams }: PageProps<"/result">)
     return <TouScreen loadKw={load} tariffCode={tariff} />;
   }
 
-  const { input } = fromQuery(params);
-  // TESTS.md E: a lifeline bill gets a note and the manual flow. The form gets the numbers
-  // back without the lifeline code, so a misread tariff can still be checked.
+  // TESTS.md E: a lifeline bill gets a note and the manual flow. The form gets back whatever
+  // numbers the link has, without the lifeline code, so a misread tariff can still be checked.
+  // A bill photo sends no reading for today, so the values are passed on as they are.
   if (gate === "lifeline") {
-    const manualHref = input ? `/manual?${toQuery({ ...input, tariffCode: "" })}` : "/manual";
-    return <LifelineScreen tariffCode={tariff} manualHref={manualHref} />;
+    const keep = new URLSearchParams();
+    for (const key of ["disco", "load", "last", "lastDate", "now", "today", "bills"]) {
+      const value = first(params, key);
+      if (value !== "") keep.set(key, value);
+    }
+    return <LifelineScreen tariffCode={tariff} manualHref={`/manual?${keep.toString()}`} />;
   }
+
+  const { input } = fromQuery(params);
   if (!input) {
     return (
       <Problem
