@@ -10,7 +10,8 @@
 import { ReadError } from "@/lib/extract";
 import { readMeter } from "@/lib/meter";
 
-// readMeter tries up to two models with 20 s each, plus the upload.
+// readMeter tries up to two models with 8 s each, plus the upload. A normal read takes about
+// 3 s. The extra room covers a slow phone upload.
 export const maxDuration = 60;
 
 // Vercel functions accept request bodies of about 4.5 MB, so photos are capped at 4 MB.
@@ -56,6 +57,9 @@ export async function POST(request: Request) {
       apiKey,
       // GEMINI_MODEL, when set, forces a single model with no fallback.
       models: process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : undefined,
+      // One line per Gemini attempt, so a slow read can be explained. No photo, no key.
+      onAttempt: ({ model, status, ms }) =>
+        console.info(`api/read-meter attempt: ${model} ${status} in ${ms} ms`),
     });
     return Response.json(result);
   } catch (error) {
