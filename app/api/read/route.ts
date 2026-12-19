@@ -4,7 +4,8 @@
 //
 // Request: multipart form data with one file field named "photo".
 // Success (200): { bill, unclearMonths, problems, complete } from lib/extract.ts.
-// Failure: { error } with a plain-language message, and the status codes below.
+// Failure: { error } with a plain-language message. 503 no key yet, 400 no photo, 415 wrong
+// type, 413 too large, 422 photo not readable as a bill, 502 Gemini busy or unavailable.
 import { ReadError, readBill } from "@/lib/extract";
 
 export const maxDuration = 30;
@@ -60,6 +61,13 @@ export async function POST(request: Request) {
     // Log only the kind of failure, never the photo or the key.
     const kind = error instanceof ReadError ? error.code : "unknown";
     console.error(`api/read failed: ${kind}`);
-    return failure(502, "We could not read this photo. Try a clearer photo, or type your bill in.");
+    if (kind === "unreadable") {
+      return failure(422, "We could not read this photo. Try a clearer photo, or type your bill in.");
+    }
+    // Gemini was unreachable, refused (for example a rate limit, SPEC.md 10) or timed out.
+    return failure(
+      502,
+      "Photo reading is busy right now. Please try again in a minute, or type your bill in.",
+    );
   }
 }
