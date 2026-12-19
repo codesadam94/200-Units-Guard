@@ -8,7 +8,7 @@
 - **Demo video:** 60 to 90 seconds, phone screen recording.
 
 ## Notes for judges (paste as is)
-No login needed. Tap "Try a sample bill" for the full flow in 10 seconds. Three samples cover a safe household, a household 6 units from losing protected status, and a 5 kW Time of Use connection the rule does not apply to. Tariffs are from S.R.O. 279(I)/2026, checked 16 Dec 2026. Photos are read once and not stored. Built solo in 72 hours. The Figma mockups were made during the planning window before kickoff; all app code was written after Thu 17 Dec, 10 PM, as the commit history shows. Daily clips are on the dashboard.
+No login needed. Tap "Try a sample bill" for the full flow in 10 seconds. Three samples cover a safe household, a household 6 units from losing protected status, and a 5 kW Time of Use connection the rule does not apply to. Tariffs are from S.R.O. 279(I)/2026, checked 16 Dec 2026. Your photo is sent once to Google Gemini to read the values. This app does not store it. Built solo in 72 hours. The Figma mockups were made during the planning window before kickoff; all app code was written after Thu 17 Dec, 10 PM, as the commit history shows. Daily clips are on the dashboard.
 
 ## Demo video script (90 s)
 1. 0-10 s: "One unit over 200 can cost a Pakistani family thousands. Most find out when the bill arrives."
