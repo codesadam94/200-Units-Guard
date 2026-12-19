@@ -18,6 +18,9 @@ export default defineConfig({
   use: {
     baseURL,
     trace: "retain-on-failure",
+    // The app's users are in Pakistan. A fixed time zone keeps "today" stable in tests
+    // that fix the clock with page.clock.
+    timezoneId: "Asia/Karachi",
   },
   projects: [
     {
