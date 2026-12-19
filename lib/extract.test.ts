@@ -128,7 +128,7 @@ test("readBill sends the photo, key and JSON schema to the Gemini model", async 
     fetchFn: fakeFetch(geminiReply(JSON.stringify(CLEAN)), calls),
   });
   assert.equal(calls.length, 1);
-  assert.match(calls[0].url, /\/v1beta\/models\/gemini-3\.8-flash:generateContent$/);
+  assert.match(calls[0].url, /\/v1beta\/models\/gemini-3\.5-flash-lite:generateContent$/);
   const headers = calls[0].init.headers as Record<string, string>;
   assert.equal(headers["x-goog-api-key"], "test-key");
   const body = JSON.parse(String(calls[0].init.body));
@@ -150,9 +150,15 @@ test("readBill sends the photo, key and JSON schema to the Gemini model", async 
     "history",
     "sanctioned_load_kw",
     "confidence",
+    "bill_month",
   ]) {
     assert.ok(body.generationConfig.responseSchema.required.includes(field), field);
   }
+  // Smart (AMI) meters print readings such as 2818.95, so readings are not whole numbers.
+  const properties = body.generationConfig.responseSchema.properties;
+  assert.equal(properties.present_reading.type, "NUMBER");
+  assert.equal(properties.previous_reading.type, "NUMBER");
+  assert.deepEqual(body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
 });
 
 test("readBill uses a different model when one is given", async () => {
@@ -161,7 +167,7 @@ test("readBill uses a different model when one is given", async () => {
     image: PHOTO,
     mimeType: "image/png",
     apiKey: "test-key",
-    model: "gemini-other",
+    models: ["gemini-other"],
     fetchFn: fakeFetch(geminiReply(JSON.stringify(CLEAN)), calls),
   });
   assert.match(calls[0].url, /\/models\/gemini-other:generateContent$/);
@@ -228,13 +234,31 @@ test("a previous reading date after the present one is a problem", () => {
   );
 });
 
-// protectedStatus reads history by position, newest first, so the order must be right.
-test("history in oldest-first order is reported, not reordered", () => {
+// protectedStatus reads history by position, newest first. IESCO bills print the table
+// oldest first, and gemini-3.5-flash-lite returned real bill 2's history that way on
+// 2026-12-19. A run of months going up by exactly one each time is unambiguous, so it is
+// turned newest first. Any other order is reported, never guessed.
+test("a consecutive oldest-first history is turned newest first", () => {
   const history = structuredClone(CLEAN.history).reverse();
   const result = checkExtraction(withChanges({ history }));
+  assert.deepEqual(result.problems, []);
+  assert.deepEqual(result.bill.history, CLEAN.history);
+});
+
+test("a history in mixed order is reported, not reordered", () => {
+  const history = structuredClone(CLEAN.history);
+  [history[1], history[2]] = [history[2], history[1]];
+  const result = checkExtraction(withChanges({ history }));
   assert.equal(result.complete, false);
-  assert.equal(result.bill.history?.[0].month, "DEC 25");
+  assert.equal(result.bill.history?.[1].month, CLEAN.history[2].month);
   assert.ok(result.problems.some((p) => p.includes("order")), result.problems.join(" | "));
+});
+
+test("real bill 2 as flash-lite returned it, oldest first, passes newest first", () => {
+  const oldestFirst = [...REAL_HISTORY_1].reverse();
+  const result = checkExtraction({ ...structuredClone(REAL_BILL_1), history: oldestFirst });
+  assert.deepEqual(result.problems, []);
+  assert.equal(result.bill.history?.[0].month, "OCT 26");
 });
 
 test("a history that skips a month is reported", () => {
@@ -247,7 +271,7 @@ test("a history that skips a month is reported", () => {
 
 test("a history month with a label that cannot be read is reported", () => {
   const history = structuredClone(CLEAN.history);
-  history[0].month = "Nov-26";
+  history[0].month = "N/A";
   const result = checkExtraction(withChanges({ history }));
   assert.equal(result.complete, false);
   assert.equal(result.bill.history?.length, 11);
@@ -261,4 +285,166 @@ test("an empty history is reported", () => {
   const result = checkExtraction(withChanges({ history: [] }));
   assert.equal(result.complete, false);
   assert.ok(result.problems.some((p) => p.includes("history")), result.problems.join(" | "));
+});
+
+// Real IESCO bills (Nov 2026, redacted, read on 2026-12-19). Values only, no personal data.
+// Bill 1 as gemini-3.8-flash returned it: whole-number readings, "OCT 26" labels, no
+// previous reading date, and a history of the 12 months before the bill.
+const REAL_HISTORY_1 = [
+  ["OCT 26", 172], ["SEP 26", 158], ["AUG 26", 194], ["JUL 26", 188], ["JUN 26", 184],
+  ["MAY 26", 96], ["APR 26", 110], ["MAR 26", 88], ["FEB 26", 57], ["JAN 26", 88],
+  ["DEC 25", 65], ["NOV 25", 67],
+].map(([month, units]) => ({ month: month as string, units: units as number }));
+
+const REAL_BILL_1 = {
+  disco: "IESCO",
+  tariff_code: "A-1A(01)",
+  bill_month: "NOV 26",
+  reading_date: "2026-11-19",
+  previous_reading_date: null,
+  present_reading: 2818.95,
+  previous_reading: 2744,
+  units_this_bill: 75,
+  history: REAL_HISTORY_1,
+  sanctioned_load_kw: 1,
+  confidence: 0.95,
+};
+
+test("real bill 1: decimal readings, no previous date and a prior-months history pass", () => {
+  const result = checkExtraction(structuredClone(REAL_BILL_1));
+  assert.deepEqual(result.problems, []);
+  assert.equal(result.complete, true);
+  assert.equal(result.bill.present_reading, 2818.95);
+  assert.equal(result.bill.previous_reading_date, undefined);
+  assert.equal(result.bill.bill_month, "NOV 26");
+  assert.equal(result.bill.history?.length, 12);
+});
+
+// gemini-3.5-flash-lite returned the labels as printed ("Oct26") and cut 2818.95 to 2818.
+test("real bill 1 as flash-lite read it: printed labels are normalised", () => {
+  const history = REAL_HISTORY_1.map(({ month, units }) => ({
+    month: month[0] + month.slice(1, 3).toLowerCase() + month.slice(4),
+    units,
+  }));
+  assert.equal(history[0].month, "Oct26");
+  const result = checkExtraction({ ...structuredClone(REAL_BILL_1), present_reading: 2818, history });
+  assert.deepEqual(result.problems, []);
+  assert.deepEqual(result.bill.history, REAL_HISTORY_1);
+});
+
+test("real bill 2: 3032.41 to 3133.99 billed as 102 units at 1.95 kW passes", () => {
+  const result = checkExtraction({
+    ...structuredClone(REAL_BILL_1),
+    present_reading: 3133.99,
+    previous_reading: 3032.41,
+    units_this_bill: 102,
+    sanctioned_load_kw: 1.95,
+  });
+  assert.deepEqual(result.problems, []);
+  assert.equal(result.bill.sanctioned_load_kw, 1.95);
+});
+
+test("units more than 1 away from the readings are still a problem", () => {
+  const result = checkExtraction({ ...structuredClone(REAL_BILL_1), units_this_bill: 77 });
+  assert.equal(result.complete, false);
+  assert.ok(result.problems.some((p) => p.includes("77")), result.problems.join(" | "));
+});
+
+test("month labels such as Oct-26 and OCT 26 normalise to OCT 26", () => {
+  const history = REAL_HISTORY_1.map(({ month, units }, i) => ({
+    month: i % 2 === 0 ? month.replace(" ", "-") : month,
+    units,
+  }));
+  const result = checkExtraction({ ...structuredClone(REAL_BILL_1), history });
+  assert.deepEqual(result.bill.history, REAL_HISTORY_1);
+});
+
+test("a bill month that cannot be read is left out without blocking the bill", () => {
+  const result = checkExtraction({ ...structuredClone(REAL_BILL_1), bill_month: "November" });
+  assert.equal(result.bill.bill_month, undefined);
+  assert.equal(result.complete, true);
+});
+
+test("a previous reading date that is given but not a real date is reported", () => {
+  const result = checkExtraction({ ...structuredClone(REAL_BILL_1), previous_reading_date: "9/10/26" });
+  assert.equal(result.bill.previous_reading_date, undefined);
+  assert.ok(
+    result.problems.some((p) => p.includes("previous reading date")),
+    result.problems.join(" | "),
+  );
+});
+
+// When Google says the model is busy (503) or rate limited (429), readBill tries the next
+// model once. Errors that a retry cannot fix, such as a bad key (400), are not retried.
+function fetchSequence(responses: (() => Response | Promise<Response>)[], calls: Call[]): typeof fetch {
+  return (async (url: string | URL | Request, init?: RequestInit) => {
+    calls.push({ url: String(url), init: init ?? {} });
+    return responses[calls.length - 1]();
+  }) as typeof fetch;
+}
+
+test("readBill retries a busy model on the second model", async () => {
+  const calls: Call[] = [];
+  const result = await readBill({
+    image: PHOTO,
+    mimeType: "image/jpeg",
+    apiKey: "test-key",
+    fetchFn: fetchSequence(
+      [() => new Response("busy", { status: 503 }), () => geminiReply(JSON.stringify(REAL_BILL_1))],
+      calls,
+    ),
+  });
+  assert.equal(calls.length, 2);
+  assert.match(calls[0].url, /gemini-3\.5-flash-lite:/);
+  assert.match(calls[1].url, /gemini-3\.1-flash-lite:/);
+  assert.equal(result.complete, true);
+});
+
+test("readBill retries when the first model does not answer in time", async () => {
+  const calls: Call[] = [];
+  const hang = () =>
+    new Promise<Response>((_, reject) => {
+      const signal = calls[calls.length - 1].init.signal as AbortSignal;
+      signal.addEventListener("abort", () => reject(signal.reason));
+    });
+  const result = await readBill({
+    image: PHOTO,
+    mimeType: "image/jpeg",
+    apiKey: "test-key",
+    attemptTimeoutMs: 20,
+    fetchFn: fetchSequence([hang, () => geminiReply(JSON.stringify(REAL_BILL_1))], calls),
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(result.complete, true);
+});
+
+test("readBill does not retry a bad request such as an invalid key", async () => {
+  const calls: Call[] = [];
+  await assert.rejects(
+    readBill({
+      image: PHOTO,
+      mimeType: "image/jpeg",
+      apiKey: "test-key",
+      fetchFn: fetchSequence([() => new Response("bad key", { status: 400 })], calls),
+    }),
+    (error: unknown) => error instanceof ReadError && error.code === "upstream",
+  );
+  assert.equal(calls.length, 1);
+});
+
+test("readBill gives up as upstream when both models are busy", async () => {
+  const calls: Call[] = [];
+  await assert.rejects(
+    readBill({
+      image: PHOTO,
+      mimeType: "image/jpeg",
+      apiKey: "test-key",
+      fetchFn: fetchSequence(
+        [() => new Response("busy", { status: 503 }), () => new Response("busy", { status: 429 })],
+        calls,
+      ),
+    }),
+    (error: unknown) => error instanceof ReadError && error.code === "upstream",
+  );
+  assert.equal(calls.length, 2);
 });

@@ -8,13 +8,14 @@
 // type, 413 too large, 422 photo not readable as a bill, 502 Gemini busy or unavailable.
 import { ReadError, readBill } from "@/lib/extract";
 
-export const maxDuration = 30;
+// readBill tries up to two models with 20 s each (lib/extract.ts), plus the upload. A normal
+// read takes about 3 s.
+export const maxDuration = 60;
 
 // Vercel functions accept request bodies of about 4.5 MB, so photos are capped at 4 MB.
 // The browser should shrink a phone photo before sending it.
 const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
-const GEMINI_TIMEOUT_MS = 25_000;
 
 function failure(status: number, message: string) {
   return Response.json({ error: message }, { status });
@@ -53,8 +54,8 @@ export async function POST(request: Request) {
       image: new Uint8Array(await photo.arrayBuffer()),
       mimeType: photo.type,
       apiKey,
-      model: process.env.GEMINI_MODEL || undefined,
-      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+      // GEMINI_MODEL, when set, forces a single model with no fallback.
+      models: process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : undefined,
     });
     return Response.json(result);
   } catch (error) {
