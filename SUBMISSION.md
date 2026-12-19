@@ -38,5 +38,5 @@ Bill-payment and banking apps in Pakistan already show customers their electrici
 - [ ] All three samples work with the API key removed (cached JSON).
 - [ ] No API key in the repo history.
 - [ ] Footer shows tariff source and date.
-- [ ] Commit history shows steady commits from Thu 10 PM.
+- [ ] Commit history shows steady commits from the first commit on Sat 19 Dec, all after Thu 17 Dec, 10 PM.
 - [ ] Link stays live until Tue 22 Dec.
