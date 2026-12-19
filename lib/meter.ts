@@ -4,7 +4,8 @@
 // Same models, timeouts and retry rule as the bill reader (lib/extract.ts). The photo is
 // read once and is neither stored nor logged, and the meter's serial number is never asked
 // for or returned.
-import { GEMINI_MODELS, ReadError } from "./extract.ts";
+import { ATTEMPT_TIMEOUT_MS, GEMINI_MODELS, ReadError, attemptFailure } from "./extract.ts";
+import type { AttemptReport } from "./extract.ts";
 
 export type MeterReading = {
   reading?: number; // kWh as shown on the meter, decimals kept
@@ -69,7 +70,6 @@ export function checkMeterReading(raw: unknown): MeterReading {
 }
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
-const ATTEMPT_TIMEOUT_MS = 20_000;
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
 
 export const METER_PROMPT = [
@@ -78,6 +78,7 @@ export const METER_PROMPT = [
   "Digital meters cycle through screens such as kWh, kVArh, MDI, date and time. Read only the kWh total.",
   "unit: the unit shown next to the number, such as kWh or MDI, or null if none is shown.",
   "Older meters show rolling number wheels. Read every wheel from left to right.",
+  "A decimal point or a comma before the last wheel or digit, or a last wheel set apart in a red frame after such a mark, means that digit is tenths: 1 8 6 4 , 6 is 1864.6.",
   "Keep a decimal point only where the meter shows one. Do not guess unclear digits: use null for the reading instead.",
   "is_meter: whether the photo shows an electricity meter display.",
   "confidence: from 0 to 1, how sure you are that the reading is right.",
@@ -102,6 +103,7 @@ export async function readMeter(input: {
   models?: string[];
   attemptTimeoutMs?: number;
   fetchFn?: typeof fetch;
+  onAttempt?: (attempt: AttemptReport) => void;
 }): Promise<MeterReading> {
   const fetchFn = input.fetchFn ?? fetch;
   const body = {
@@ -131,6 +133,7 @@ export async function readMeter(input: {
   let response: Response | undefined;
   let failure = "Gemini could not be reached.";
   for (const model of input.models ?? GEMINI_MODELS) {
+    const started = Date.now();
     try {
       response = await fetchFn(`${GEMINI_URL}/${model}:generateContent`, {
         method: "POST",
@@ -138,11 +141,13 @@ export async function readMeter(input: {
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(input.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS),
       });
-    } catch {
+    } catch (error) {
+      input.onAttempt?.({ model, status: attemptFailure(error), ms: Date.now() - started });
       response = undefined;
       failure = "Gemini could not be reached in time.";
       continue;
     }
+    input.onAttempt?.({ model, status: response.status, ms: Date.now() - started });
     if (response.ok) break;
     failure = `Gemini returned status ${response.status}.`;
     if (!RETRYABLE_STATUSES.has(response.status)) break;

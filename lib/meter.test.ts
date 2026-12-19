@@ -2,7 +2,7 @@
 // Gemini is replaced by a fake fetch, so no key and no network are needed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkMeterReading, readMeter } from "./meter.ts";
+import { METER_PROMPT, checkMeterReading, readMeter } from "./meter.ts";
 import { ReadError } from "./extract.ts";
 
 // What the model returns for a clear photo of frame 9's meter (18,646 kWh).
@@ -100,7 +100,7 @@ test("readMeter sends the photo, key, schema and low thinking to flash-lite", as
   });
   assert.equal(result.reading, 18646);
   assert.equal(calls.length, 1);
-  assert.match(calls[0].url, /\/v1beta\/models\/gemini-3\.5-flash-lite:generateContent$/);
+  assert.match(calls[0].url, /\/v1beta\/models\/gemini-3\.1-flash-lite:generateContent$/);
   assert.equal((calls[0].init.headers as Record<string, string>)["x-goog-api-key"], "test-key");
   const body = JSON.parse(String(calls[0].init.body));
   assert.deepEqual(
@@ -126,7 +126,7 @@ test("readMeter retries a busy model on the second model", async () => {
     ),
   });
   assert.equal(calls.length, 2);
-  assert.match(calls[1].url, /gemini-3\.1-flash-lite:/);
+  assert.match(calls[1].url, /gemini-3\.5-flash-lite:/);
   assert.equal(result.complete, true);
 });
 
@@ -158,5 +158,33 @@ test("readMeter fails as unreadable when the reply is not JSON", async () => {
       fetchFn: fetchSequence([() => geminiReply("I cannot see a meter.")], []),
     }),
     (error: unknown) => error instanceof ReadError && error.code === "unreadable",
+  );
+});
+
+// A generated drum meter showed "1864,6" with the red last wheel after a comma, meaning
+// tenths, and was read as 18646 on 2026-12-19. The prompt now says what such a comma means.
+test("the meter prompt explains a decimal comma or a marked last wheel", () => {
+  assert.match(METER_PROMPT, /comma/i);
+  assert.match(METER_PROMPT, /tenths/i);
+});
+
+test("readMeter reports each attempt's model, status and time", async () => {
+  const attempts: { model: string; status: number | string; ms: number }[] = [];
+  await readMeter({
+    image: PHOTO,
+    mimeType: "image/jpeg",
+    apiKey: "test-key",
+    onAttempt: (attempt) => attempts.push(attempt),
+    fetchFn: fetchSequence(
+      [() => new Response("busy", { status: 429 }), () => geminiReply(JSON.stringify(CLEAR))],
+      [],
+    ),
+  });
+  assert.deepEqual(
+    attempts.map(({ model, status }) => ({ model, status })),
+    [
+      { model: "gemini-3.1-flash-lite", status: 429 },
+      { model: "gemini-3.5-flash-lite", status: 200 },
+    ],
   );
 });

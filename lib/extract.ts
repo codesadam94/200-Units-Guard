@@ -230,14 +230,24 @@ export function checkExtraction(raw: unknown): Extraction {
 // from process.env, so the key never reaches the browser. The photo is sent once and is
 // neither stored nor logged.
 
-// Models tried in order. Measured on a redacted real IESCO bill on 2026-12-19 (free tier):
-// gemini-3.5-flash-lite 3.2 s and gemini-3.1-flash-lite 3.0 s, both reading every value
-// right, while gemini-3.8-flash took 75 to 95 s in Google's high-demand queue. The second
-// model is tried once when the first is busy, rate limited or too slow.
-export const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+// Models tried in order. Measured on 2026-12-19 (free tier): on a redacted real IESCO bill,
+// gemini-3.1-flash-lite took 3.0 s and gemini-3.5-flash-lite 3.2 s, both reading every value
+// right, while gemini-3.8-flash took 75 to 95 s in Google's high-demand queue. Later that
+// evening gemini-3.5-flash-lite stalled past 20 s on most meter photos while
+// gemini-3.1-flash-lite answered in 2 to 10 s, so 3.1 goes first. The second model is tried
+// once when the first is busy, rate limited or too slow.
+export const GEMINI_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"];
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
-// Each model gets this long before the next one is tried.
-const ATTEMPT_TIMEOUT_MS = 20_000;
+// Each model gets this long before the next one is tried. A normal read takes about 3 s.
+export const ATTEMPT_TIMEOUT_MS = 8_000;
+
+// One Gemini attempt, for the route's log: never the photo or the key.
+export type AttemptReport = { model: string; status: number | "timeout" | "network"; ms: number };
+
+export function attemptFailure(error: unknown): "timeout" | "network" {
+  const name = error instanceof Error ? error.name : "";
+  return name === "TimeoutError" || name === "AbortError" ? "timeout" : "network";
+}
 // Statuses where another model may succeed: rate limited, or busy or failing at Google.
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
 
@@ -319,6 +329,7 @@ export async function readBill(input: {
   models?: string[];
   attemptTimeoutMs?: number;
   fetchFn?: typeof fetch;
+  onAttempt?: (attempt: AttemptReport) => void;
 }): Promise<Extraction> {
   const fetchFn = input.fetchFn ?? fetch;
   const models = input.models ?? GEMINI_MODELS;
@@ -351,6 +362,7 @@ export async function readBill(input: {
   let response: Response | undefined;
   let failure = "Gemini could not be reached.";
   for (const model of models) {
+    const started = Date.now();
     try {
       response = await fetchFn(`${GEMINI_URL}/${model}:generateContent`, {
         method: "POST",
@@ -358,11 +370,13 @@ export async function readBill(input: {
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(input.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS),
       });
-    } catch {
+    } catch (error) {
+      input.onAttempt?.({ model, status: attemptFailure(error), ms: Date.now() - started });
       response = undefined;
       failure = "Gemini could not be reached in time.";
       continue;
     }
+    input.onAttempt?.({ model, status: response.status, ms: Date.now() - started });
     if (response.ok) break;
     failure = `Gemini returned status ${response.status}.`;
     if (!RETRYABLE_STATUSES.has(response.status)) break;
