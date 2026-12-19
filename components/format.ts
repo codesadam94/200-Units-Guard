@@ -70,6 +70,11 @@ export function wholeNumber(value: number): string {
   return Math.round(value).toLocaleString("en-US");
 }
 
+// A meter reading as printed, decimals kept: 18452 -> "18,452", 3133.99 -> "3,133.99"
+export function readingNumber(value: number): string {
+  return value.toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
 // 7.76 -> "7.8"
 export function oneDecimal(value: number): string {
   return value.toFixed(1);

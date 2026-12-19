@@ -7,7 +7,7 @@ import BottomSheet from "@/components/BottomSheet";
 import Field from "@/components/Field";
 import MeterRegister from "@/components/MeterRegister";
 import { buttonPrimary, buttonSecondary } from "@/components/buttons";
-import { dayMonth, localTodayIso, wholeNumber } from "@/components/format";
+import { dayMonth, localTodayIso, readingNumber, wholeNumber } from "@/components/format";
 import { shrinkPhoto } from "@/components/shrinkPhoto";
 import { toQuery, validate, type ManualInput } from "../manual/input";
 
@@ -39,10 +39,12 @@ export default function MeterForm({
   input,
   backHref,
   keepDate = false,
+  fromSample = false,
 }: {
   input: ManualInput;
   backHref: string;
   keepDate?: boolean; // a sample household: keep its own "today" instead of the real date
+  fromSample?: boolean; // a sample's result is never saved on the phone (app/savedBill.ts)
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("start");
@@ -58,6 +60,8 @@ export default function MeterForm({
   // Five wheels as on frame 9, whole units only (the red digit after the decimal is not counted).
   const register = valid ? String(Math.floor(typed)).padStart(5, "0").slice(-5) : "-----";
   const usedSince = valid && typed >= input.lastReading ? Math.round(typed - input.lastReading) : null;
+  // Today's reading can only be higher than the last bill's, so the field says so up front.
+  const higherThan = `Higher than ${readingNumber(input.lastReading)}, your last bill's reading.`;
   const lastBillLine = (
     <>
       Your last bill was read at {wholeNumber(input.lastReading)} on {dayMonth(input.lastDate)}
@@ -148,7 +152,7 @@ export default function MeterForm({
       }
       return;
     }
-    router.push(`/result?${toQuery(updated)}`);
+    router.push(`/result?${toQuery(updated)}${fromSample ? "&from=sample" : ""}`);
   }
 
   const panel = (
@@ -210,6 +214,7 @@ export default function MeterForm({
             autoComplete="off"
             value={reading}
             error={error ?? undefined}
+            hint={higherThan}
             onChange={(event) => {
               setReading(event.target.value);
               setError(null);
@@ -283,7 +288,7 @@ export default function MeterForm({
         <BottomSheet
           title="Fix today's reading"
           label="Today's meter reading"
-          hint={HINT}
+          hint={`${higherThan} ${HINT}`}
           inputMode="decimal"
           initial={reading}
           onSave={(value) => {

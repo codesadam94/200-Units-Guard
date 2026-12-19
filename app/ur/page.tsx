@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import MeterRegister from "@/components/MeterRegister";
+import SavedBillCard from "@/components/SavedBillCard";
 import { buttonPrimary, buttonSecondary } from "@/components/buttons";
 import { TARIFF } from "@/lib/tariff";
 
@@ -43,6 +44,8 @@ export default function UrduHome() {
           ایک مہینے میں 200 سے اوپر گئے تو یہ بل اور اگلے چھ بل نان پروٹیکٹڈ ریٹ پر آئیں گے۔
           اپنے بل کی تصویر سے دیکھیں آپ کہاں کھڑے ہیں۔
         </p>
+        {/* A bill remembered on this phone, in Urdu (saved-bill sheet rows S1 to S5). */}
+        <SavedBillCard lang="ur" />
         <div className="mt-auto flex flex-col gap-[10px] pt-10">
           <Link href="/sample" className={`${buttonPrimary} font-urdu leading-[2]`}>
             نمونہ بل آزمائیں

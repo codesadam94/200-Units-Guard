@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import Field, { inputClass } from "@/components/Field";
 import { buttonPrimary, buttonSecondary } from "@/components/buttons";
-import { localTodayIso } from "@/components/format";
+import { localTodayIso, readingNumber } from "@/components/format";
 import { BILL_COUNT, toQuery, validate, type Errors, type RawForm } from "./input";
 
 const FIELD_ORDER = ["load", "last", "lastDate", "prevDate", "now", "bills"] as const;
@@ -18,6 +18,14 @@ const BILL_LABELS = [
   "Bill 2 months ago",
   "Last bill",
 ];
+
+// Today's reading can only be higher than the last bill's, so once that reading is typed the
+// field says so, which heads off the most common mistake before the form is sent.
+function higherThanLast(lastText: string): string | undefined {
+  const value = lastText.replace(/[\s,]/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(value)) return undefined;
+  return `Higher than ${readingNumber(Number(value))}, your last bill's reading.`;
+}
 
 export default function ManualForm({ initial }: { initial: RawForm }) {
   const router = useRouter();
@@ -125,6 +133,7 @@ export default function ManualForm({ initial }: { initial: RawForm }) {
           autoComplete="off"
           value={form.now}
           error={errors.now}
+          hint={higherThanLast(form.last)}
           onChange={(e) => update("now", e.target.value)}
         />
 

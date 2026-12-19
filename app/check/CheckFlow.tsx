@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import BottomSheet from "@/components/BottomSheet";
 import FieldRow from "@/components/FieldRow";
 import { buttonPrimary, buttonSecondary } from "@/components/buttons";
-import { dayMonthYear, localTodayIso, wholeNumber } from "@/components/format";
+import { dayMonthYear, localTodayIso, readingNumber, wholeNumber } from "@/components/format";
 import { shrinkPhoto } from "@/components/shrinkPhoto";
 import type { Extraction } from "@/lib/extract";
 import { SAMPLE_BILLS, SAMPLE_SAVED_NOTE, type SampleBill } from "./sampleBills";
@@ -21,7 +21,8 @@ type Phase =
   | { kind: "pick" }
   | { kind: "reading"; photo: string }
   | { kind: "error"; message: string }
-  | { kind: "check"; photo: string; values: CheckValues; notes: string[] };
+  // sample: read from a sample bill photo, so its result is never saved on the phone.
+  | { kind: "check"; photo: string; values: CheckValues; notes: string[]; sample?: boolean };
 
 type FieldKey =
   | "disco"
@@ -64,6 +65,13 @@ const FIELDS: Record<
   },
 };
 
+// Today's reading can only be higher than the bill's present reading, so the sheet says so.
+function todayHint(present: string): string {
+  const value = Number(present.replace(/[\s,]/g, ""));
+  if (present.trim() === "" || !Number.isFinite(value)) return FIELDS.today.hint;
+  return `Higher than ${readingNumber(value)}, the present reading on this bill. ${FIELDS.today.hint}`;
+}
+
 // Readings may carry decimals (smart meters), so they are shown as typed when not whole.
 function shownNumber(value: string): string {
   const n = Number(value.replace(/[\s,]/g, ""));
@@ -83,7 +91,7 @@ export default function CheckFlow() {
   // up) opens with its saved reading instead, so the sample path always works for judges.
   function fail(photo: string, message: string, sample?: SampleBill) {
     if (sample) {
-      setPhase({ kind: "check", photo, values: fromExtraction(sample.saved), notes: [SAMPLE_SAVED_NOTE] });
+      setPhase({ kind: "check", photo, values: fromExtraction(sample.saved), notes: [SAMPLE_SAVED_NOTE], sample: true });
       return;
     }
     setPhase({ kind: "error", message });
@@ -123,7 +131,13 @@ export default function CheckFlow() {
         return;
       }
       const extraction = data as Extraction;
-      setPhase({ kind: "check", photo, values: fromExtraction(extraction), notes: extraction.problems });
+      setPhase({
+        kind: "check",
+        photo,
+        values: fromExtraction(extraction),
+        notes: extraction.problems,
+        sample: Boolean(sample),
+      });
     } catch {
       fail(photo, BUSY, sample);
     }
@@ -135,7 +149,13 @@ export default function CheckFlow() {
       const blob = await (await fetch(sample.image)).blob();
       await read(new File([blob], `sample-bill-${sample.n}.jpg`, { type: "image/jpeg" }), sample);
     } catch {
-      setPhase({ kind: "check", photo: sample.image, values: fromExtraction(sample.saved), notes: [SAMPLE_SAVED_NOTE] });
+      setPhase({
+        kind: "check",
+        photo: sample.image,
+        values: fromExtraction(sample.saved),
+        notes: [SAMPLE_SAVED_NOTE],
+        sample: true,
+      });
     }
   }
 
@@ -163,7 +183,8 @@ export default function CheckFlow() {
     if (phase.kind !== "check") return;
     const { href, problems: found } = resultQuery(phase.values, localTodayIso());
     setProblems(found);
-    if (href) router.push(href);
+    // A sample's result is marked so it is never saved on the phone (app/savedBill.ts).
+    if (href) router.push(phase.sample ? `${href}&from=sample` : href);
   }
 
   const fileInput = (
@@ -336,7 +357,9 @@ export default function CheckFlow() {
           label={"field" in editing ? FIELDS[editing.field].label : `${monthTitle(editing.month)} units`}
           hint={
             "field" in editing
-              ? FIELDS[editing.field].hint
+              ? editing.field === "today"
+                ? todayHint(v.present)
+                : FIELDS[editing.field].hint
               : "The units for this month in the history table on your bill."
           }
           inputMode={"field" in editing ? FIELDS[editing.field].inputMode : "numeric"}
