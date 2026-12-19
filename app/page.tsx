@@ -3,9 +3,11 @@ import Footer from "@/components/Footer";
 import MeterRegister from "@/components/MeterRegister";
 import { buttonPrimary, buttonSecondary } from "@/components/buttons";
 
-// Home, Figma frame "1 Home". Only working entry points are shown: "Snap my bill" arrives
-// with the step 5 screens, so production never shows a button that leads nowhere.
+// Home, Figma frame "1 Home". Only working entry points are shown: "Snap my bill" appears
+// once the vision key is set on the server, so production never shows a button that leads
+// to "not set up yet". Only whether the key exists is read here, never its value.
 export default function Home() {
+  const photoReady = Boolean(process.env.GEMINI_API_KEY);
   return (
     <>
       <main className="flex flex-1 flex-col">
@@ -26,9 +28,16 @@ export default function Home() {
           <Link href="/sample" className={buttonPrimary}>
             Try a sample bill
           </Link>
-          <Link href="/manual" className={buttonSecondary}>
-            Type it in
-          </Link>
+          <div className={photoReady ? "grid grid-cols-2 gap-[10px]" : ""}>
+            {photoReady && (
+              <Link href="/check" className={buttonSecondary}>
+                Snap my bill
+              </Link>
+            )}
+            <Link href="/manual" className={buttonSecondary}>
+              Type it in
+            </Link>
+          </div>
         </div>
       </main>
       {/* Outside main, so it keeps the page footer (contentinfo) landmark. */}
