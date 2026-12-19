@@ -10,6 +10,9 @@ export const BILL_COUNT = 6;
 export const MAX_BILLS = 12;
 const MAX_READING_AGE_DAYS = 60;
 const MAX_UNITS = 2000;
+// The reading before the last one: a normal cycle is about 30 days, so a gap beyond 120 is
+// almost certainly a typing mistake.
+const MAX_READING_GAP_DAYS = 120;
 
 export type ManualInput = {
   disco: string;
@@ -17,6 +20,7 @@ export type ManualInput = {
   loadKw: number;
   lastReading: number;
   lastDate: string; // YYYY-MM-DD
+  previousDate: string | null; // YYYY-MM-DD, the reading before the last one, if known
   todayReading: number;
   todayDate: string; // YYYY-MM-DD, the user's own today when the form was sent
   bills: number[]; // units in the last 6 to 12 bills, oldest first
@@ -28,11 +32,12 @@ export type RawForm = {
   load: string;
   last: string;
   lastDate: string;
+  prevDate?: string; // optional: the reading before the last one
   now: string;
   bills: string[];
 };
 
-export type FieldKey = "load" | "last" | "lastDate" | "now" | "bills" | "today";
+export type FieldKey = "load" | "last" | "lastDate" | "prevDate" | "now" | "bills" | "today";
 export type Errors = Partial<Record<FieldKey, string>>;
 
 // Bills print readings with commas, such as 18,452. Spaces and commas are ignored.
@@ -103,6 +108,23 @@ export function validate(raw: RawForm, todayDate: string): { input?: ManualInput
       errors.lastDate = `That reading is more than ${MAX_READING_AGE_DAYS} days old. Use the date on your latest bill.`;
   }
 
+  // The reading before the last one, optional. TARIFF.md T6 flags a gap above 30 days
+  // between the two readings, and bills such as IESCO's do not print this date, so it is
+  // typed from the bill before. Left empty, nothing changes.
+  const prevText = (raw.prevDate ?? "").trim();
+  let previousDate: string | null = null;
+  if (prevText !== "") {
+    if (!isIsoDate(prevText)) {
+      errors.prevDate = "Enter a real date, or leave it empty.";
+    } else if (isIsoDate(raw.lastDate)) {
+      const gap = daysBetween(prevText, raw.lastDate);
+      if (gap <= 0) errors.prevDate = "This date must be before the date of your last reading.";
+      else if (gap > MAX_READING_GAP_DAYS)
+        errors.prevDate = `That is more than ${MAX_READING_GAP_DAYS} days before your last reading. Check the date, or leave it empty.`;
+      else previousDate = prevText;
+    }
+  }
+
   // Today's meter reading.
   const todayReading = meterReading(raw.now);
   if (raw.now.trim() === "") errors.now = "Enter the number on your meter today.";
@@ -134,6 +156,7 @@ export function validate(raw: RawForm, todayDate: string): { input?: ManualInput
       loadKw,
       lastReading: lastReading as number,
       lastDate: raw.lastDate,
+      previousDate,
       todayReading: todayReading as number,
       todayDate,
       bills: bills as number[],
@@ -154,6 +177,7 @@ export function toQuery(input: ManualInput): string {
     bills: input.bills.join(","),
   });
   if (input.tariffCode) params.set("tariff", input.tariffCode);
+  if (input.previousDate) params.set("prev", input.previousDate);
   return params.toString();
 }
 
@@ -173,6 +197,7 @@ export function rawFromQuery(params: SearchParams): RawForm & { today: string } 
     load: first(params, "load"),
     last: first(params, "last"),
     lastDate: first(params, "lastDate"),
+    prevDate: first(params, "prev"),
     now: first(params, "now"),
     bills: billsText === "" ? Array(BILL_COUNT).fill("") : billsText.split(","),
     today: first(params, "today"),

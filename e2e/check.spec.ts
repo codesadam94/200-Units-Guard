@@ -203,3 +203,42 @@ test("the Check screen fits without sideways scrolling", async ({ page }) => {
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+// TESTS.md G and SPEC.md 2b: a previous reading date, read from the bill or typed on the
+// Check screen, reaches the late-reading flag on the result.
+test("a previous reading date read from the bill reaches the late-reading flag", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-07T12:00:00+05:00"));
+  await snap(page, 200, extraction({ bill: { previous_reading_date: "2026-10-09" } }));
+  await expect(page.getByRole("button", { name: "Previous reading date: 9 Oct 2026" })).toBeVisible();
+  await fill(page, /^Today's meter reading/, "18,646");
+  await page.getByRole("button", { name: "Looks right, show my units" }).click();
+
+  await expect(page).toHaveURL(/\/result\?.*prev=2026-10-09/);
+  await expect(page.getByText("Your last bill covered 34 days")).toBeVisible();
+});
+
+test("a previous reading date typed on the Check screen reaches the flag", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-07T12:00:00+05:00"));
+  await snap(page, 200, extraction());
+  // Real IESCO bills do not print it, so the row is optional and starts empty.
+  await page.getByRole("button", { name: "Previous reading date: Optional" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.locator("input").fill("2026-10-09");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: "Previous reading date: 9 Oct 2026" })).toBeVisible();
+  await fill(page, /^Today's meter reading/, "18,646");
+  await page.getByRole("button", { name: "Looks right, show my units" }).click();
+
+  await expect(page.getByText("Your last bill covered 34 days")).toBeVisible();
+});
+
+// A phone opens the camera straight away when an input has capture, with no way to pick a
+// saved photo, such as a bill screenshot or a redacted copy.
+test("the bill and meter photo pickers let a phone choose a saved photo", async ({ page }) => {
+  await page.goto("/check");
+  expect(await page.getByLabel("Photo of your bill").evaluate((el) => el.hasAttribute("capture"))).toBe(false);
+  await page.goto(
+    "/meter?disco=IESCO&load=2&last=18452&lastDate=2026-11-12&now=18646&today=2026-12-07&bills=199,197,193,188,171,181",
+  );
+  expect(await page.getByLabel("Photo of your meter").evaluate((el) => el.hasAttribute("capture"))).toBe(false);
+});

@@ -86,6 +86,7 @@ export default function ResultView({ input, lang = "en" }: { input: ResultInput;
     loadKw: input.loadKw,
     lastReading: input.lastReading,
     lastDate: input.lastDate,
+    previousDate: input.previousDate,
     todayReading: input.todayReading,
     todayDate: input.todayDate,
     bills: input.bills.map((b) => b.units),

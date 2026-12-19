@@ -8,7 +8,7 @@ import { buttonPrimary, buttonSecondary } from "@/components/buttons";
 import { localTodayIso } from "@/components/format";
 import { BILL_COUNT, toQuery, validate, type Errors, type RawForm } from "./input";
 
-const FIELD_ORDER = ["load", "last", "lastDate", "now", "bills"] as const;
+const FIELD_ORDER = ["load", "last", "lastDate", "prevDate", "now", "bills"] as const;
 
 const BILL_LABELS = [
   "Bill 6 months ago",
@@ -27,6 +27,7 @@ export default function ManualForm({ initial }: { initial: RawForm }) {
     load: initial.load,
     last: initial.last,
     lastDate: initial.lastDate,
+    prevDate: initial.prevDate ?? "",
     now: initial.now,
     // A photo result can carry up to 12 bills. The form shows the last 6.
     bills:
@@ -107,6 +108,15 @@ export default function ManualForm({ initial }: { initial: RawForm }) {
           value={form.lastDate}
           error={errors.lastDate}
           onChange={(e) => update("lastDate", e.target.value)}
+        />
+        {/* TESTS.md G: with this date, a gap above 30 days shows the late-reading flag. */}
+        <Field
+          id="prevDate"
+          label="Date of the reading before that (optional, from your previous bill)"
+          type="date"
+          value={form.prevDate ?? ""}
+          error={errors.prevDate}
+          onChange={(e) => update("prevDate", e.target.value)}
         />
         <Field
           id="now"
