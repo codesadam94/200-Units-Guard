@@ -22,6 +22,7 @@
 @theme inline {
   --font-sans: var(--font-archivo);
   --font-narrow: var(--font-archivo-narrow);
+  --font-urdu: var(--font-noto-urdu);
 }
 
 /* DESIGN.md (Accessibility): visible focus ring, 2 px ink outline, 2 px offset. */
